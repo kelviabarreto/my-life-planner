@@ -9,14 +9,14 @@ import * as store from '../store.js';
 import { saveFile, native } from '../platform.js';
 import * as escrita from '../escrita.js';
 import { show, close, head } from '../formularios.js';
-import { mural, paint, TEXTS, TNAMES, fontGroups, fonts } from '../mural.js';
-import { loadFont, prefs, setPrefs } from '../theme.js';
+import { mural, paint, lettersHtml, letters, fonts } from '../mural.js';
+import { prefs, setPrefs } from '../theme.js';
 const W = 1000, H = 1400, LIMIT = 90000;
 const INKS = { c: ['#2b1a22', '#8c1f45', '#c2456b', '#2f5fa8', '#3f6b39'], m: ['#ffd84d', '#ffa3c4', '#9be0c0', '#a9cdff', '#d9b8ff'] };
 const NAMES = { '#2b1a22': 'Preto', '#8c1f45': 'Vinho', '#c2456b': 'Rosa', '#2f5fa8': 'Azul', '#3f6b39': 'Verde', '#ffd84d': 'Amarelo', '#ffa3c4': 'Rosa claro', '#9be0c0': 'Verde claro', '#a9cdff': 'Azul claro', '#d9b8ff': 'Lilás' };
 const PAPER = { pautado: 'Pautado', quadriculado: 'Quadriculado', pontilhado: 'Pontilhado', liso: 'Liso' };
 const tool = { k: 'c', c: '#2b1a22', m: '#ffd84d', wc: 3, wm: 22 };
-let root = null, page = null, strokes = [], cur = null, undo = [], redo = [], pen = false, finger = false, lastPen = 0, scroll = null, base, live, sheetc, ro, erased = null, info = '', deco = null, picked = null, lasso = null, drag = null, filter = ''; // filter: '' todas, '-' sem pasta, ou a pasta aberta
+let root = null, page = null, strokes = [], cur = null, undo = [], redo = [], pen = false, finger = false, lastPen = 0, scroll = null, base, live, sheetc, ro, erased = null, info = '', deco = null, picked = null, lasso = null, drag = null, filter = '', panel = ''; // panel: 'folhas' ou 'opcoes', o que está aberto. filter: '' todas, '-' sem pasta, ou a pasta aberta
 
 const pages = () => store.list('pages').filter(p => !p.gone).sort((a, b) => (a.at || 0) - (b.at || 0));
 const FOLDER_COLORS = { '#a83e63': 'Rosa', '#5e1730': 'Vinho', '#a5502c': 'Terracota', '#d9a21b': 'Amarelo', '#47703c': 'Verde', '#35648f': 'Azul', '#5f4a9c': 'Roxo', '#6b5a62': 'Cinza' };
@@ -30,13 +30,20 @@ const unpack = s => s.split(';').map(t => { const [x, y, z] = t.split(',').map(N
 export async function mount(el) {
   root = el; el.innerHTML = '<p>Abrindo suas folhas…</p>';
   await store.follow('pages', 'pages'); if (root !== el || !el.isConnected) return;
-  el.innerHTML = `<h1>Caneta</h1><p class="mute" style="margin-top:8px;max-width:64ch">Escreva com a S Pen. Quando o planner reconhece a caneta, o dedo passa a rolar a página e a palma da mão não risca.</p>
-<div class="sheets" id="folders" role="group" aria-label="Pastas"></div><div class="sheets" id="sheets" role="group" aria-label="Folhas"></div><p class="mute" id="nosheet" hidden>Nenhuma folha aqui ainda. Toque em Nova folha para começar.</p><div id="work" hidden>
-<div class="row"><input id="ptitle" aria-label="Nome da folha" maxlength="60" autocomplete="off" style="flex:1 1 180px;width:auto"><select id="pfolder" aria-label="Pasta" style="flex:0 1 150px;width:auto"></select><input id="pabout" aria-label="Sobre o que é esta folha" maxlength="120" autocomplete="off" placeholder="Sobre o que é esta folha?" style="flex:1 1 230px;width:auto"><select id="paper" aria-label="Tipo de papel" style="width:auto">${Object.entries(PAPER).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>${native ? '<button type="button" id="totext">Passar para texto</button>' : ''}<button type="button" id="pdf">Baixar em PDF</button><button type="button" class="quiet" id="del">Excluir folha</button></div>
-<div class="tools" id="tools"><button type="button" data-k="c">Caneta</button><button type="button" data-k="m">Marca-texto</button><button type="button" data-k="e">Borracha</button><button type="button" data-k="s">Selecionar</button><button type="button" data-k="d" class="btn-dec">${icon('decorar')}Decorar</button><span class="row" id="inks" style="gap:2px"></span><input type="color" id="ownc" aria-label="Outra cor"><div class="row" id="selb" hidden><button type="button" id="sdup">Duplicar</button><button type="button" id="sdel">Apagar</button></div><label class="row thick">Espessura<input type="range" id="w" min="1" max="12" step="0.5"></label><button type="button" id="un" aria-label="Desfazer">${icon('undo')}</button><button type="button" id="re" aria-label="Refazer">${icon('redo')}</button><label class="row"><input type="checkbox" id="fing">Desenhar com o dedo</label></div>
+  const T = (k, ic, n) => `<button type="button" data-k="${k}">${icon(ic)}<span>${n}</span></button>`;
+  el.innerHTML = `<div class="row between"><h1>Caneta</h1><div class="row"><button type="button" class="ibtn" id="pbtn" aria-expanded="false" aria-controls="plist">${icon('folhas')}<span></span></button><button type="button" class="main" id="pnew">Nova folha</button></div></div>
+<div class="cpanel" id="plist" hidden><h3>Pastas</h3><div class="chips" id="folders" role="group" aria-label="Pastas"></div><h3>Folhas</h3><div class="leaves" id="sheets" role="group" aria-label="Folhas"></div><p class="mute" id="nosheet" hidden>Nenhuma folha aqui ainda. Toque em Nova folha para começar.</p></div>
+<div id="work" hidden><div class="row ptop"><input id="ptitle" class="big-in" aria-label="Nome da folha" maxlength="60" autocomplete="off"><button type="button" class="ibtn" id="obtn" aria-expanded="false" aria-controls="opts">${icon('mais')}<span>Opções da folha</span></button></div><p class="mute" id="pmeta" hidden></p>
+<div class="cpanel" id="opts" hidden><div class="fields"><label>Pasta<select id="pfolder"></select></label><label>Papel<select id="paper">${Object.entries(PAPER).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label><label class="wide">Sobre o que é esta folha?<input id="pabout" maxlength="120" autocomplete="off" placeholder="Ex.: aula de inglês sobre o passado"></label></div>
+<label class="row"><input type="checkbox" id="fing">Desenhar com o dedo</label><p class="mute">Quando o planner reconhece a caneta, o dedo passa a rolar a página e a palma da mão não risca. Marque para o dedo também desenhar.</p>
+<div class="row">${native ? '<button type="button" id="alltext">Passar a folha para texto</button>' : ''}<button type="button" id="pdf">Baixar em PDF</button><button type="button" class="quiet" id="del">Excluir folha</button></div></div>
+<div class="tools" id="tools"><div class="tset"><div role="group" aria-label="Escrever">${T('c', 'caneta', 'Caneta')}${T('m', 'marca', 'Marca-texto')}${T('e', 'borracha', 'Borracha')}</div><div role="group" aria-label="Mexer no que escrevi">${T('s', 'selecionar', 'Selecionar')}</div><div role="group" aria-label="Textos, adesivos e fotos">${T('d', 'decorar', 'Decorar')}</div></div>
+<div class="topts" id="topts"><span class="mute" id="ttip"></span><div class="row" id="selb" hidden><button type="button" id="sdup">Duplicar</button><button type="button" id="sdel">Apagar</button></div><span id="inks" role="group" aria-label="Cor"></span><input type="color" id="ownc" aria-label="Outra cor"><label class="thick">Espessura<input type="range" id="w" min="1" max="12" step="0.5"></label>${native ? '<button type="button" id="totext">Passar para texto</button>' : ''}</div>
+<div class="hist"><button type="button" id="un" aria-label="Desfazer">${icon('undo')}</button><button type="button" id="re" aria-label="Refazer">${icon('redo')}</button></div></div>
 <div class="sheet" id="sheet" role="img" aria-label="Folha para escrever à mão"><canvas></canvas><canvas></canvas><canvas></canvas></div><p class="mute" id="info" role="status" style="margin-top:8px"></p></div>`;
   [sheetc, base, live] = el.querySelectorAll('canvas');
-  $('sheets').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.dataset.p ? open(b.dataset.p) : create(); };
+  $('sheets').onclick = e => { const b = e.target.closest('button'); if (b) { panel = ''; b.dataset.p === page ? panels() : open(b.dataset.p); } };
+  $('pnew').onclick = create; $('pbtn').onclick = () => { panel = panel === 'folhas' ? '' : 'folhas'; panels(); }; $('obtn').onclick = () => { panel = panel === 'opcoes' ? '' : 'opcoes'; panels(); };
   $('folders').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.f !== undefined) look(b.dataset.f); else folderForm(b.id === 'fedit' ? filter : null); };
   $('pfolder').onchange = e => { const v = e.target.value, to = page; if (v !== '+') return store.edit('pages/' + to, { folder: v }); refresh(['pages/']); folderForm(null, id => store.edit('pages/' + to, { folder: id })); };
   $('pabout').oninput = e => store.edit('pages/' + page, { about: e.target.value });
@@ -47,17 +54,18 @@ export async function mount(el) {
   $('w').oninput = e => { tool.k === 'm' ? tool.wm = e.target.value * 5 : tool.wc = +e.target.value; };
   $('fing').onchange = e => { finger = e.target.checked; };
   $('del').onclick = () => { const id = page; store.edit('pages/' + id, { gone: true }); page = null; const n = pages().filter(inView)[0]; n ? open(n.id) : shut(); toast('Folha excluída.', () => { store.edit('pages/' + id, { gone: false }); open(id); }); };
-  $('pdf').onclick = pdf; if ($('totext')) $('totext').onclick = toText;
+  $('pdf').onclick = pdf; if (native) { $('totext').onclick = toText; $('alltext').onclick = () => { picked = null; sketch(); bar(); toText(); }; } $('fing').checked = finger;
   const s = $('sheet'); s.onpointerdown = down; s.onpointermove = move; s.onpointerup = s.onpointercancel = up; s.oncontextmenu = e => e.preventDefault();
   s.addEventListener('touchstart', e => { if (tool.k !== 'd') e.preventDefault(); }, { passive: false });
   ro = new ResizeObserver(size); ro.observe(s); addEventListener('keydown', keys); if (tool.k === 'd') tool.k = 'c';
   const f = pages(); const id = f.some(p => p.id === page) ? page : f[f.length - 1]?.id; page = null; id ? open(id) : refresh(['pages/']); bar();
 }
 export function route(id) { if (!id || id === page) return; root && $('work') ? open(id) : page = id; }
-export function leave() { ro?.disconnect(); removeEventListener('keydown', keys); if (cur) commit(); picked = lasso = drag = null; deco?.destroy(); deco = null; root = null; }
+export function leave() { panel = ''; ro?.disconnect(); removeEventListener('keydown', keys); if (cur) commit(); picked = lasso = drag = null; deco?.destroy(); deco = null; root = null; }
 function use(k) { tool.k = k; picked = lasso = null; sketch(); $('sheet').classList.toggle('deco', k === 'd'); deco?.edit(k === 'd'); }
 function keys(e) { if (tool.k === 'd' || $('dlg').open) return; if ((e.key === 'Delete' || e.key === 'Backspace') && picked && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { swap([]); picked = null; sketch(); return bar(); } if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); e.shiftKey ? step(redo, undo) : step(undo, redo); } if (k === 'y') { e.preventDefault(); step(redo, undo); } }
-function create() { const id = uid(); store.edit('pages/' + id, { title: 'Folha ' + (pages().length + 1), paper: 'pautado', at: Date.now(), ...(folder(filter) && { folder: filter }) }); open(id); }
+const panels = () => { const none = $('work').hidden, l = none || panel === 'folhas', o = !none && panel === 'opcoes'; $('plist').hidden = !l; $('opts').hidden = !o; $('pbtn').setAttribute('aria-expanded', l); $('obtn').setAttribute('aria-expanded', o); };
+function create() { panel = ''; const id = uid(); store.edit('pages/' + id, { title: 'Folha ' + (pages().length + 1), paper: 'pautado', at: Date.now(), ...(folder(filter) && { folder: filter }) }); open(id); }
 const folder = id => folders().find(f => f.id === id);
 function shut() { if (cur) commit(); page = null; undo = []; redo = []; strokes = []; picked = lasso = drag = null; if (tool.k === 'd') tool.k = 'c'; $('sheet').classList.remove('deco'); deco?.destroy(); deco = null; refresh(['pages/']); bar(); }
 function look(f) { filter = f; const l = pages().filter(inView); if (l.some(p => p.id === page)) return refresh(['pages/']); l.length ? open(l[l.length - 1].id) : shut(); }
@@ -73,8 +81,9 @@ export function refresh(paths) {
     const all = every.filter(inView), n = f => every.filter(x => folderOf(x) === f).length, chip = (f, t, c = '') => `<button type="button" data-f="${esc(f)}" aria-pressed="${f === filter}">${c}${t}</button>`;
     $('folders').innerHTML = (F.length ? chip('', `Todas <small>${every.length}</small>`) + F.map(f => chip(f.id, `${esc(f.name)} <small>${n(f.id)}</small>`, spotOf(f))).join('') + chip('-', `Sem pasta <small>${n('')}</small>`) : '') + `${folder(filter) ? '<button type="button" id="fedit">Editar pasta</button>' : ''}<button type="button" id="fnew">Nova pasta</button>`;
     $('pfolder').innerHTML = `<option value="">Sem pasta</option>${F.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}<option value="+">Nova pasta…</option>`; $('pfolder').value = folderOf(p); $('nosheet').hidden = !!all.length;
-    $('sheets').innerHTML = all.map(x => `<button type="button" data-p="${esc(x.id)}" aria-pressed="${x.id === page}">${!filter && folderOf(x) ? spotOf(folder(x.folder)) : ''}${esc(x.title || 'Sem nome')}${x.about ? `<small>${esc(x.about)}</small>` : ''}</button>`).join('') + '<button type="button" class="main">Nova folha</button>';
-    $('work').hidden = !p; if (p) { if (document.activeElement !== $('ptitle')) $('ptitle').value = p.title || ''; if (document.activeElement !== $('pabout')) $('pabout').value = p.about || ''; $('paper').value = p.paper in PAPER ? p.paper : 'liso'; size(); }
+    $('sheets').innerHTML = all.map(x => `<button type="button" data-p="${esc(x.id)}" aria-pressed="${x.id === page}">${!filter && folderOf(x) ? spotOf(folder(x.folder)) : ''}<b>${esc(x.title || 'Sem nome')}</b>${x.about ? `<small>${esc(x.about)}</small>` : ''}</button>`).join('');
+    $('pbtn').lastElementChild.innerHTML = `Minhas folhas <small>${every.length}</small>`; const box = p && folder(folderOf(p)), meta = [box && spotOf(box) + esc(box.name), p?.about && esc(p.about)].filter(Boolean).join(' · '); $('pmeta').innerHTML = meta; $('pmeta').hidden = !meta;
+    $('work').hidden = !p; panels(); if (p) { if (document.activeElement !== $('ptitle')) $('ptitle').value = p.title || ''; if (document.activeElement !== $('pabout')) $('pabout').value = p.about || ''; $('paper').value = p.paper in PAPER ? p.paper : 'liso'; size(); }
   }
   if (paths.some(x => x.startsWith('decor/'))) deco?.sync();
   if (!cur && !erased && !drag && page && paths.some(x => x.startsWith('ink/' + page + '_')) && saved() !== strokes.map(s => s.i).sort().join()) { picked = null; load(); sketch(); }
@@ -95,7 +104,9 @@ function folderForm(id, then) {
 function bar() {
   if (!$('tools')) return;
   $('tools').querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === tool.k));
-  const has = tool.k === 's' && picked; const see = (e, on) => { e.style.visibility = on ? '' : 'hidden'; }; see($('inks'), INKS[tool.k] || has); see($('ownc'), INKS[tool.k]); if (INKS[tool.k]) $('ownc').value = tool[tool.k]; $('selb').hidden = !has; see($('w').closest('label'), INKS[tool.k]); $('w').closest('label').hidden = !!has; $('inks').innerHTML = (INKS[tool.k] || INKS.c).map(c => `<button type="button" class="dot" data-c="${c}" aria-pressed="${tool[tool.k] === c}" aria-label="${NAMES[c]}"><i style="background:${c}"></i></button>`).join('');
+  const has = !!(tool.k === 's' && picked), pen_ = !!INKS[tool.k]; $('inks').hidden = !pen_ && !has; $('ownc').hidden = $('w').closest('label').hidden = !pen_; if (pen_) $('ownc').value = tool[tool.k]; $('selb').hidden = !has; if ($('totext')) { $('totext').hidden = tool.k !== 'c' && tool.k !== 's'; $('totext').classList.toggle('late', !has); }
+  $('ttip').textContent = tool.k === 'e' ? 'Passe por cima do traço para apagar.' : tool.k === 's' && !has ? 'Circule o que você quer mexer.' : ''; $('ttip').hidden = !$('ttip').textContent;
+  $('inks').innerHTML = (INKS[tool.k] || INKS.c).map(c => `<button type="button" class="dot" data-c="${c}" aria-pressed="${tool[tool.k] === c}" aria-label="${NAMES[c]}"><i style="background:${c}"></i></button>`).join('');
   $('w').value = tool.k === 'm' ? tool.wm / 5 : tool.wc; $('un').disabled = !undo.length; $('re').disabled = !redo.length; $('info').textContent = info;
 }
 /* desenho */
@@ -201,12 +212,11 @@ async function toText() {
     }
     const text = await escrita.read(src, (i, n) => { if ($('ocrs')) $('ocrs').textContent = n > 1 ? `Lendo a linha ${i} de ${n}…` : 'Lendo…'; }); if (!open_()) return;
     if (!text) return fail('Não consegui ler essa escrita. Tente selecionar só uma parte.');
-    stage(`<label>Confira e corrija se precisar<textarea id="ocrt" rows="4" maxlength="4000">${esc(text)}</textarea></label><div><b>Cor</b><div class="row" id="ocrc" style="gap:2px">${TEXTS.filter(c => c !== '#ffffff').map(c => `<button type="button" class="dot" data-tc="${c}" aria-label="${TNAMES[TEXTS.indexOf(c)]}"><i style="background:${c}"></i></button>`).join('')}<input type="color" id="ocrx" aria-label="Outra cor"></div></div>${fontGroups().map(([n, l]) => `<div><b>${n}</b><div class="fonts" role="group" aria-label="${n}">${l.map(f => `<button type="button" data-ft="${f}" style="font-family:'${f}',cursive">${f}</button>`).join('')}</div></div>`).join('')}<p class="mute">A sua escrita continua na folha.</p><div class="pick"><button type="button" class="main" id="ohere">Colocar nesta folha</button><button type="button" id="onew">Colocar em uma folha nova</button><button type="button" id="ocopy">Copiar</button></div>`, () => {
-      const o = prefs(); let f = fonts().includes(o.ocrFont) ? o.ocrFont : 'Figtree', tc = /^#[0-9a-f]{6}$/i.test(o.ocrColor || '') ? o.ocrColor : '#2b1a22';
-      const see = () => { const t = $('ocrt'); t.style.cssText = `font:500 24px/1.3 '${f}',cursive;color:${tc};background:#fff`; $('ocrx').value = tc; $('ocr').querySelectorAll('[data-ft]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ft === f)); $('ocr').querySelectorAll('[data-tc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tc === tc)); };
-      const style = () => { if (f !== o.ocrFont || tc !== o.ocrColor) setPrefs({ ocrFont: f, ocrColor: tc }); }; // a próxima conversão já começa com a última escolha
-      fonts().forEach(loadFont); see(); $('ocrx').oninput = e => { tc = e.target.value; see(); }; $('ocr').addEventListener('click', e => { const b = e.target.closest('[data-ft],[data-tc]'); if (!b) return; if (b.dataset.ft) f = b.dataset.ft; else tc = b.dataset.tc; see(); });
-      const T = () => $('ocrt').value.trim(), put = (y, x) => { const t = T(), id = uid(), w = Math.min(860, W - x - 40), h = Math.max(50, t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length * 17 / w)), 0) * 42 + 4); store.edit('decor/' + id, { page: 'caneta/' + page, k: 't', n: '', t, f, s: 34, tc, al: 'e', w, h, x: x + w / 2, y: Math.min(H - h / 2 - 20, y + h / 2), r: 0, z: Date.now() % 1e6, at: Date.now(), gone: false }); style(); return id; };
+    stage(`<label>Confira e corrija se precisar<textarea id="ocrt" rows="4" maxlength="4000">${esc(text)}</textarea></label>${lettersHtml()}<p class="mute">A sua escrita continua na folha.</p><div class="pick"><button type="button" class="main" id="ohere">Colocar nesta folha</button><button type="button" id="onew">Colocar em uma folha nova</button><button type="button" id="ocopy">Copiar</button></div>`, () => {
+      const o = prefs(), st = { f: fonts().includes(o.ocrFont) ? o.ocrFont : 'Figtree', tc: /^#[0-9a-f]{6}$/i.test(o.ocrColor || '') ? o.ocrColor : '#2b1a22' };
+      const style = () => { if (st.f !== o.ocrFont || st.tc !== o.ocrColor) setPrefs({ ocrFont: st.f, ocrColor: st.tc }); }; // a próxima conversão já começa com a última escolha
+      letters($('ocr'), st, () => { $('ocrt').style.cssText = `font:500 24px/1.3 '${st.f}',cursive;color:${st.tc};background:#fff`; });
+      const T = () => $('ocrt').value.trim(), put = (y, x) => { const t = T(), id = uid(), w = Math.min(860, W - x - 40), h = Math.max(50, t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length * 17 / w)), 0) * 42 + 4); store.edit('decor/' + id, { page: 'caneta/' + page, k: 't', n: '', t, ...st, s: 34, al: 'e', w, h, x: x + w / 2, y: Math.min(H - h / 2 - 20, y + h / 2), r: 0, z: Date.now() % 1e6, at: Date.now(), gone: false }); style(); return id; };
       $('ohere').onclick = () => { if (!T()) return; const id = put(low + 24, Math.max(40, Math.min(left, W - 440))); close(); picked = null; sketch(); use('d'); bar(); deco.choose(id); toast('Texto colocado. Arraste para onde quiser.'); };
       $('onew').onclick = () => { if (!T()) return; const t = T(), was = store.get('pages/' + page), name = was?.title || 'Folha', id = uid(); store.edit('pages/' + id, { title: (name + ' em texto').slice(0, 60), paper: 'liso', at: Date.now(), folder: folderOf(was), about: was?.about || '' }); open(id); $('ocrt').value = t; const x = put(60, 60); close(); use('d'); bar(); deco.choose(x); toast('Folha nova criada.'); };
       $('ocopy').onclick = async () => { try { await navigator.clipboard.writeText(T()); } catch { $('ocrt').select(); document.execCommand('copy'); } toast('Texto copiado.'); };

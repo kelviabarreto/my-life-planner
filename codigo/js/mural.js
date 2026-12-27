@@ -11,7 +11,7 @@ import { $, esc, icon, uid, toast } from './util.js';
 import * as store from './store.js';
 import * as A from './adesivos.js';
 import * as fotos from './fotos.js';
-import { FONTS, loadFont, prefs } from './theme.js';
+import { FONTS, loadFont, prefs, setPrefs, contrast } from './theme.js';
 import { show, close, head } from './formularios.js';
 
 export const SHAPES = { reta: 'Reta', redonda: 'Cantos redondos', circulo: 'Círculo', coracao: 'Coração', polaroid: 'Polaroid' };
@@ -105,7 +105,7 @@ export function mural(host, o) {
     return { x: l.width / 2 + n * 12 - 30, y: Math.min(l.height, Math.max(0, (a + b) / 2 - l.top)) + n * 12 - 30 };
   }
   function add(p, at = spot()) {
-    if (!W) map = blocks(); const z = o.z || 1, id = uid(), s = W ? layer.clientWidth / W : 1, b = { k: 's', r: 0, ...p, w: Math.round(p.w * z), h: Math.round(p.h * z), ...(p.s && { s: Math.round(p.s * z) }), ...(p.k === 't' && !p.n && o.ink && { tc: o.ink() }) };
+    if (!W) map = blocks(); const z = o.z || 1, id = uid(), s = W ? layer.clientWidth / W : 1, b = { k: 's', r: 0, ...p, w: Math.round(p.w * z), h: Math.round(p.h * z), ...(p.s && { s: Math.round(p.s * z) }), ...(p.k === 't' && !p.tc && { tc: !p.n && o.ink ? o.ink() : '#2b1a22' }) };
     if (W) { const k = Math.min(1, W * .92 / b.w); b.w *= k; b.h *= k; }
     change([[id, { page: o.page, ...b, ...store_(b, { ...at, s }), z: top(), at: Date.now(), gone: false }]]); pick(id); return id;
   }
@@ -198,7 +198,7 @@ export function mural(host, o) {
   }
   function doit(k) {
     if (k === 'undo') return step(undo, redo, 1); if (k === 'redo') return step(redo, undo, 2); if (k === 'done') return edit(false);
-    if (k === 'stickers' || k === 'tape' || k === 'frame' || k === 'emoji' || k === 'text') { finish(); return library(k, add, write); } if (k === 'note') { const id = add({ k: 't', n: 'nota', c: color, t: '', f: prefs().fHand, s: 22, w: 170, h: 150, tc: '#2b1a22' }); return write(id); }
+    if (k === 'stickers' || k === 'tape' || k === 'frame' || k === 'emoji' || k === 'text') { finish(); return k === 'text' ? textWindow(add, write, choose, o.ink?.() || '#2b1a22') : library(k, add); } if (k === 'note') { const id = add({ k: 't', n: 'nota', c: color, t: '', f: prefs().fHand, s: 22, w: 170, h: 150, tc: '#2b1a22' }); return write(id); }
     if (k === 'photo') return bar.querySelector('input[type=file]').click();
     const b = sel && get(sel); if (!b) return; if (k === 'write') return write(sel); if (k !== 'less' && k !== 'more' && typing) finish();
     if (k === 'less' || k === 'more') return set({ s: Math.round(Math.min(300, Math.max(8, b.s * (k === 'more' ? 1.12 : .89))) * 10) / 10 });
@@ -230,30 +230,67 @@ export function mural(host, o) {
 
 /* biblioteca */
 let color = 'rosa', group = '';
-function library(kind, add, write) {
-  const im = (s, w) => `<img alt="" src="${A.uri(s)}" ${w ? `style="width:${w}px"` : ''}>`, cap = { stickers: 'Adesivos', tape: 'Fitas', frame: 'Molduras', emoji: 'Emojis', text: 'Texto' }[kind], tabs = [...Object.keys(A.GROUPS), 'Ícones'];
+function library(kind, add) {
+  const im = (s, w) => `<img alt="" src="${A.uri(s)}" ${w ? `style="width:${w}px"` : ''}>`, cap = { stickers: 'Adesivos', tape: 'Fitas', frame: 'Molduras', emoji: 'Emojis' }[kind], tabs = [...Object.keys(A.GROUPS), 'Ícones'];
   if (!tabs.includes(group)) group = tabs[0];
   const body = () => {
     if (kind === 'stickers') return group === 'Ícones' ? `<div class="lib">${Object.entries(A.ICONS).map(([k, n]) => `<button type="button" data-i="${k}" aria-label="${n}">${im(A.iconArt(k, color))}</button>`).join('')}</div>` : `<div class="lib">${Object.entries(A.GROUPS[group]).map(([k, [n]]) => `<button type="button" data-s="${k}" aria-label="${n}">${im(A.sticker(k, color))}</button>`).join('')}</div>`;
     if (kind === 'tape') return `<div class="lib wide">${Object.entries(A.TAPES).map(([k, n]) => `<button type="button" data-w="${k}" aria-label="${n}">${im(A.tape(k, color, 190, 30))}</button>`).join('')}</div>`;
     if (kind === 'frame') return `<div class="lib wide">${Object.entries(A.FRAMES).map(([k, n]) => `<button type="button" data-fr="${k}" aria-label="${n}">${im(A.frame(k, color, 180, 120))}</button>`).join('')}</div>`;
-    if (kind === 'emoji') return `<form class="row" id="eform" style="flex-wrap:nowrap"><input name="t" maxlength="12" autocomplete="off" placeholder="Outro emoji do seu teclado" aria-label="Outro emoji do seu teclado"><button>Colocar</button></form><div class="lib emo">${A.EMOJIS.map(e => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div>`;
-    const P = [...new Set([...(prefs().phrases || []), ...PHRASES])], T = [['titulo', 'Título', `font:500 30px var(--f-title)`], ['sub', 'Subtítulo', `font:500 23px var(--f-title)`], ['texto', 'Texto', `font:500 18px var(--f-text)`], ['mao', 'Texto manuscrito', `font:600 25px var(--f-hand)`]];
-    return `<div class="pick">${T.map(([k, n, s]) => `<button type="button" data-tx="${k}"><span style="${s}">${n}</span></button>`).join('')}</div><h3>Papéis e etiquetas</h3><div class="lib wide">${Object.entries(A.BOXES).filter(([k]) => k).map(([k, n]) => `<button type="button" data-bx="${k}">${im(A.box(k, color, 130, ['etiqueta', 'faixa'].includes(k) ? 44 : 96))}<small>${n}</small></button>`).join('')}</div><h3>Frases</h3><div class="pick">${P.map((t, i) => `<button type="button" data-ph="${i}"><span style="font:600 23px/1.2 var(--f-hand)">${esc(t)}</span></button>`).join('')}</div>`;
+    return `<form class="row" id="eform" style="flex-wrap:nowrap"><input name="t" maxlength="12" autocomplete="off" placeholder="Outro emoji do seu teclado" aria-label="Outro emoji do seu teclado"><button>Colocar</button></form><div class="lib emo">${A.EMOJIS.map(e => `<button type="button" data-e="${e}">${e}</button>`).join('')}</div>`;
   };
   const draw = () => { $('libb').innerHTML = body(); document.querySelectorAll('#libt [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === group)); document.querySelectorAll('#libc [data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color)); };
   show(`<div class="edit libd">${head(cap)}${kind === 'emoji' ? '' : `<div class="row" id="libc" role="group" aria-label="Cor" style="gap:2px">${Object.entries(A.PAL).map(([k, p]) => `<button type="button" class="dot" data-c="${k}" aria-label="${p[0]}"><i style="background:${p[2]}"></i></button>`).join('')}</div>`}${kind === 'stickers' ? `<div class="seg" id="libt" role="group" aria-label="Tipo" style="margin:0">${tabs.map(t => `<button type="button" data-g="${t}">${t}</button>`).join('')}</div>` : ''}<div id="libb"></div></div>`, () => {
-    draw(); const hand = prefs().fHand, T = { k: 't', n: '', c: color, t: '', tc: '#2b1a22' }, ready = [...new Set([...(prefs().phrases || []), ...PHRASES])];
-    const place = p => { const text = p.k === 't' && !p.t; close(); const id = add({ ...p, ...(p.c !== undefined && { c: color }) }); if (text) write(id); };
+    draw(); const place = p => { close(); add(p); };
     document.querySelector('.libd').onclick = e => {
       const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
       if (d.c) { color = d.c; draw(); } else if (d.g) { group = d.g; draw(); }
       else if (d.s) place({ k: 's', n: d.s, c: color, w: 92, h: 92 }); else if (d.i) place({ k: 'i', n: d.i, c: color, w: 48, h: 48 }); else if (d.w) place({ k: 'w', n: d.w, c: color, w: 210, h: 28 }); else if (d.fr) place({ k: 'm', n: d.fr, c: color, w: 230, h: 160 }); else if (d.e) place({ k: 'e', n: d.e, w: 56, h: 56 });
-      else if (d.tx) place({ ...T, ...{ titulo: { f: prefs().fTitle, s: 42, w: 300, h: 56 }, sub: { f: prefs().fTitle, s: 28, w: 260, h: 40 }, texto: { f: prefs().fText, s: 18, w: 240, h: 28, al: 'e' }, mao: { f: hand, s: 26, w: 240, h: 38 } }[d.tx] });
-      else if (d.bx) place({ ...T, n: d.bx, f: hand, s: 22, w: 170, h: ['etiqueta', 'faixa'].includes(d.bx) ? 42 : 130 });
-      else if (d.ph) place({ ...T, t: ready[d.ph], f: hand, s: 30, w: 230, h: 76 });
     };
     if ($('eform')) $('eform').onsubmit = e => { e.preventDefault(); const t = e.target.t.value.trim(); if (t) place({ k: 'e', n: [...new Intl.Segmenter('pt', { granularity: 'grapheme' }).segment(t)][0].segment, w: 56, h: 56 }); };
+  });
+}
+
+/* Escolha de letra e cor, usada ao digitar um texto e ao passar a escrita para texto.
+   st: {f: fonte, tc: cor, ou '' para a cor automática}; see() roda a cada mudança. */
+export const lettersHtml = (auto, mid = '') => `<div><b>Cor da letra</b><div class="row tcs" role="group" aria-label="Cor da letra">${auto ? '<button type="button" class="autoc" data-tc="">Automática</button>' : ''}${TEXTS.filter(c => auto || c !== '#ffffff').map(c => `<button type="button" class="dot" data-tc="${c}" aria-label="${TNAMES[TEXTS.indexOf(c)]}"><i style="background:${c};border:1px solid var(--line)"></i></button>`).join('')}<input type="color" class="ownt" aria-label="Outra cor"></div></div>${mid}${fontGroups().map(([n, l]) => `<div><b>${n}</b><div class="fonts" role="group" aria-label="${n}">${l.map(f => `<button type="button" data-ft="${f}" style="font-family:'${f}',cursive">${f}</button>`).join('')}</div></div>`).join('')}`;
+export function letters(box, st, see) {
+  const own = box.querySelector('.ownt'), go = () => {
+    box.querySelectorAll('[data-ft]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ft === st.f)); box.querySelectorAll('[data-tc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tc === st.tc));
+    own.classList.toggle('on', !!st.tc && !TEXTS.includes(st.tc)); if (st.tc) own.value = st.tc; see();
+  };
+  fonts().forEach(loadFont); own.oninput = () => { st.tc = own.value; go(); };
+  box.addEventListener('click', e => { const b = e.target.closest('[data-ft],[data-tc]'); if (!b) return; if (b.dataset.ft) st.f = b.dataset.ft; else st.tc = b.dataset.tc; go(); }); go();
+}
+/* Texto: escrever já vendo a letra e a cor. A última escolha fica em config/prefs (txFont, txColor, txSize). */
+const SIZES = { titulo: ['Título', 42, 300, 56], sub: ['Subtítulo', 28, 260, 40], texto: ['Texto', 18, 240, 28] };
+function textWindow(add, write, choose, ink) {
+  const o = prefs(), pale = c => contrast(c, '#ffffff') < 3, last = hex(o.txColor, '');
+  // uma cor guardada que sumiria neste fundo (letra escura no tema escuro, branca no claro) volta para a automática
+  const st = { f: fonts().includes(o.txFont) ? o.txFont : o.fHand, tc: last && (pale(ink) ? !pale(last) : contrast(last, '#ffffff') < 1.3) ? '' : last, z: o.txSize in SIZES ? o.txSize : 'sub' }, was = { ...st };
+  const P = [...new Set([...(o.phrases || []), ...PHRASES])], papers = () => Object.entries(A.BOXES).filter(([k]) => k).map(([k, n]) => `<button type="button" data-bx="${k}"><img alt="" src="${A.uri(A.box(k, color, 130, ['etiqueta', 'faixa'].includes(k) ? 44 : 96))}"><small>${n}</small></button>`).join('');
+  show(`<div class="edit" id="txw">${head('Texto')}<label>Escreva<textarea id="txt" rows="2" maxlength="4000" placeholder="Escreva aqui"></textarea></label>
+${lettersHtml(true, `<div><b>Tamanho</b><div class="seg" role="group" aria-label="Tamanho" style="margin-top:6px">${Object.entries(SIZES).map(([k, [n]]) => `<button type="button" data-tx="${k}">${n}</button>`).join('')}</div></div>`)}
+<details id="txp"><summary>Colocar em um papel ou etiqueta</summary><div class="row" id="txc" role="group" aria-label="Cor do papel" style="gap:2px">${Object.entries(A.PAL).map(([k, p]) => `<button type="button" class="dot" data-c="${k}" aria-label="${p[0]}"><i style="background:${p[2]}"></i></button>`).join('')}</div><div class="lib wide" id="txb"></div></details>
+<details id="txf"><summary>Frases prontas</summary><div class="pick">${P.map((t, i) => `<button type="button" data-ph="${i}"><span>${esc(t)}</span></button>`).join('')}</div></details>
+<div class="row between foot"><span class="mute" id="txh"></span><button type="button" class="main" id="txgo">Colocar na página</button></div></div>`, () => {
+    const box = $('txw'), T = $('txt'), q = s => box.querySelectorAll(s);
+    const see = () => {
+      const c = st.tc || ink, bg = pale(c) ? '#4a2636' : '#fff'; T.style.cssText = `font:500 ${{ titulo: 34, sub: 26, texto: 19 }[st.z]}px/1.3 '${st.f}',cursive;color:${c};background:${bg}`;
+      q('[data-ph] span').forEach(s => { s.style.cssText = `font:500 23px/1.25 '${st.f}',cursive`; }); q('[data-tx]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tx === st.z)); q('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === color));
+      $('txb').innerHTML = papers(); $('txf').hidden = !!T.value.trim(); $('txh').textContent = T.value.trim() ? '' : 'Se preferir, coloque vazio e escreva direto na página.';
+    };
+    const place = p => {
+      const t = p.t ?? T.value.trim(); if (st.f !== was.f || st.tc !== was.tc || st.z !== was.z) setPrefs({ txFont: st.f, txColor: st.tc, txSize: st.z });
+      close(); const id = add({ k: 't', n: '', c: color, f: st.f, ...(st.tc && { tc: st.tc }), ...p, t }); t ? choose(id) : write(id);
+    };
+    letters(box, st, see); T.oninput = see;
+    box.addEventListener('click', e => {
+      const d = e.target.closest('button')?.dataset; if (!d) return; const [, s, w, h] = SIZES[st.z];
+      if (d.tx) { st.z = d.tx; see(); } else if (d.c) { color = d.c; see(); }
+      else if (d.bx) place({ n: d.bx, s: 22, w: 170, h: ['etiqueta', 'faixa'].includes(d.bx) ? 42 : 130 });
+      else if (d.ph) place({ t: P[d.ph], s: Math.max(18, s), w, h }); else if (e.target.closest('#txgo')) place({ s, w, h, ...(st.z === 'texto' && { al: 'e' }) });
+    });
   });
 }
 
