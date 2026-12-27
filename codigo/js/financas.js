@@ -4,7 +4,7 @@
                    s no cartão: card, n: parcelas, inv: fatura escolhida à mão (AAAA-MM), back: estorno
                    g: save: onde guardou, out: verdadeiro quando retirou, acc: conta ('nada' = não mexe no saldo)   t: acc de onde sai, to para onde vai
    bills/<id>    conta fixa, salário, assinatura ou parcelamento: {k: s|e, t, v, day, from, to, every: meses, cat, acc, card, vari: valor muda todo mês, auto: mês em que
-                   começou o débito automático, n: total de parcelas, n0: número da primeira, remind, note, was: [{to, v, day, card}]: como era até um mês,
+                   começou o débito automático, n: total de parcelas, n0: número da primeira, remind, note, exact: vence sempre no dia escrito, mesmo sem banco, was: [{to, v, day, card}]: como era até um mês,
                    m_<AAAA-MM>: {paid: dia, v, acc, due, skip, no}: o que aconteceu naquele mês}
    cards/<id>    {name, close, due, limit, acc, since: primeira fatura acompanhada, auto, remind, was: [{to, close, due}], off,
                    t_<mês>: total informado da fatura, f_<mês>: {d, v, acc, rest: o que ficou para a próxima, no}, d_<mês>: vencimento informado pelo banco}
@@ -13,7 +13,7 @@
    fcats/<id>    {name, k, icon, gone, at}     config/fin {done: já passou pelo começo}
    O que vem dos bancos (bk, nk, sure, mine, raw, tb) está explicado em js/bancos-regras.js.
    Regra principal: a compra no cartão entra no mês em que a fatura vence, dentro da fatura, e por isso nunca é somada duas vezes.
-   O vencimento em dia sem banco passa para o próximo dia útil. A fatura continua no mês dela, mesmo quando esse dia cai no mês seguinte. */
+   O vencimento da fatura e da conta fixa em dia sem banco passa para o próximo dia útil (exact desliga em uma conta; entradas não mudam). Elas continuam no mês delas, mesmo quando esse dia cai no mês seguinte. */
 import * as store from './store.js';
 import { today, plus, MONTHS } from './util.js';
 import { lastDay, plain, nextBankDay } from './dados.js';
@@ -94,8 +94,9 @@ export const lastOf = b => b.n ? addM(b.from, (b.n - (b.n0 || 1)) * (b.every || 
 export function occ(b, m) {
   const end = lastOf(b), gap = diffM(b.from, m); if (gap < 0 || (end && m > end) || (b.to && m > b.to) || gap % (b.every || 1)) return null;
   const x = b['m_' + m] || {}, w = ruleOf(b, m); if (x.skip) return null;
-  const d = x.due || dayIn(m, w.day), c = (w === b ? b.card : w.card) || '', auto = !c && b.auto && m >= b.auto && d <= today() && !x.no;
-  return { src: 'bill', id: b.id, m, k: b.k, t: b.t, v: x.v ?? w.v, cat: b.cat, date: d, paid: x.paid || (auto ? d : ''), auto: !!b.auto, acc: accId(x.acc || b.acc), card: c, vari: !!b.vari && x.v == null, n: b.n ? (b.n0 || 1) + gap / (b.every || 1) : 0, of: b.n || 0, remind: b.remind };
+  const c = (w === b ? b.card : w.card) || '', by = !c && b.auto && m >= b.auto && !x.no, plain = x.due || dayIn(m, w.day);
+  const old = x.paid ? x.paid <= DUE_FROM : by && plain <= DUE_FROM, d = b.k === 's' && !c && !b.exact && !x.due && !old ? realDue(plain) : plain, auto = by && d <= today(); // old: já estava paga quando a regra do dia útil chegou, fica como era
+  return { src: 'bill', id: b.id, m, k: b.k, t: b.t, v: x.v ?? w.v, cat: b.cat, date: d, plain, paid: x.paid || (auto ? d : ''), auto: !!b.auto, acc: accId(x.acc || b.acc), card: c, vari: !!b.vari && x.v == null, n: b.n ? (b.n0 || 1) + gap / (b.every || 1) : 0, of: b.n || 0, remind: b.remind };
 }
 
 /* cartões: a fatura leva o nome do mês em que vence */
@@ -157,7 +158,7 @@ export const first = () => { const s = start(), min = addM(now(), -240); return 
 export const late = () => { day(); return kept('late', () => range(first(), now()).flatMap(m => month(m).out.filter(l => !l.paid && l.date < today() && l.v > 0))); };
 export const waiting = () => { day(); return kept('wait', () => range(first(), now()).flatMap(m => month(m).inn.filter(l => !l.paid && l.date < today()))); };
 export const coming = n => { const a = today(), b = plus(a, n); return [...new Set([addM(a.slice(0, 7), -1), a.slice(0, 7), b.slice(0, 7)])].flatMap(m => month(m).out).filter(l => !l.paid && l.v > 0 && l.date >= a && l.date <= b); };
-export const carried = m => month(addM(m, -1)).out.filter(l => l.src === 'inv' && l.date.slice(0, 7) === m); // faturas do mês anterior que o dia útil empurrou para este
+export const carried = m => month(addM(m, -1)).out.filter(l => l.src !== 'move' && l.date.slice(0, 7) === m); // faturas e contas do mês anterior que o dia útil empurrou para este
 export const dueOn = d => [...carried(d.slice(0, 7)), ...month(d.slice(0, 7)).out].filter(l => l.date === d && l.v > 0 && (l.src !== 'move' || !l.paid));
 export const toRemind = d => dueOn(d).filter(l => !l.paid && !l.auto && l.remind !== '' && l.remind != null).map(l => ({ id: l.src + l.id, t: (l.src === 'inv' ? l.t : 'Conta: ' + l.t), remind: +l.remind })); // sem o valor, porque o aviso aparece na tela bloqueada
 

@@ -203,7 +203,7 @@ export function plan(got) {
   function bills(x, card) { // conta fixa ou salário que o planner já esperava
     const v = Math.abs(x.v), k = x.v < 0 ? 's' : 'e', txt = ' ' + plain(`${x.t} ${x.n}`) + ' ', g = guess(x), best = []; if (card && x.v > 0) return false;
     for (const b of F.bills()) if (b.k === k) for (const m of [-1, 0, 1].map(i => F.addM(x.d.slice(0, 7), i))) {
-      const o = F.occ(b, m), was = look('bills/' + b.id)['m_' + m] || {}; if (!o || o.card !== card || was.bk || usedOcc.has(b.id + m)) continue; const days = far(o.paid && !o.auto ? o.paid : o.date, x.d); if (days > 9) continue;
+      const o = F.occ(b, m), was = look('bills/' + b.id)['m_' + m] || {}; if (!o || o.card !== card || was.bk || usedOcc.has(b.id + m)) continue; const days = o.paid && !o.auto ? far(o.paid, x.d) : Math.min(far(o.date, x.d), far(o.plain, x.d)); if (days > 9) continue;
       const exact = o.v === v, name = words(b.t).split(' ').some(w => w.length > 3 && txt.includes(w)), near = Math.abs(o.v - v) <= o.v * .35, kind = g.sure && g.cat === b.cat && !['outros', 'compras', 'alimentacao'].includes(b.cat);
       const s = (exact && (days <= 3 || (days <= 6 && (name || kind))) ? 4 : 0) + (name && near ? 4 : 0) + (kind && near && (b.vari || exact) ? 3 : 0) - days / 20; if (s > 2.5) best.push({ b, m, o, was, s });
     }
