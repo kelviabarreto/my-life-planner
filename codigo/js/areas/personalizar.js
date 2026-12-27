@@ -2,11 +2,12 @@
 import { $, esc, icon, uid, toast } from '../util.js';
 import * as store from '../store.js';
 import { PRESETS, COLORS, FONTS, prefs, setPrefs, current, isDark, contrast, loadFont } from '../theme.js';
+import { ART } from '../arte.js';
 import { heading } from '../ui.js';
 import { NAMES, order } from '../registry.js';
 let root = null;
 const mine = () => store.list('themes').filter(t => !t.gone);
-const card = (id, t, on) => { const c = t.colors; return `<button type="button" class="theme" data-t="${esc(id)}" aria-pressed="${on}"><span style="background:${c.day};color:${contrast(c.day, '#ffffff') > contrast(c.day, '#24101a') ? '#fff' : '#24101a'}">27<em>${['bg', 'accent', 'soft', 'title'].map(k => `<i style="background:${c[k]}"></i>`).join('')}</em></span><b data-l="tema">${esc(t.name)}</b></button>`; };
+const card = (id, t, on) => { const c = t.colors; return `<button type="button" class="theme" data-t="${esc(id)}" aria-pressed="${on}"><span style="background-color:${c.day};color:${contrast(c.day, '#ffffff') > contrast(c.day, '#24101a') ? '#fff' : '#24101a'}${ART[t.art] ? `;background-image:url('${ART[t.art].cartao}')` : ''}">27<em>${['bg', 'accent', 'soft', 'title'].map(k => `<i style="background:${c[k]}"></i>`).join('')}</em></span><b data-l="tema">${esc(t.name)}</b></button>`; };
 const safe = t => ({ ...t, colors: Object.fromEntries(Object.keys(COLORS).map(k => [k, /^#[0-9a-f]{6}$/i.test(t.colors?.[k]) ? t.colors[k] : PRESETS.vinho.colors[k]])) });
 const pick = (id, key, group, label) => `<label>${label}<select id="${id}" data-font="${key}">${Object.entries(FONTS[group]).map(([f, n]) => `<option value="${f}" style="font-family:'${f}'">${n} (${f})</option>`).join('')}</select></label>`;
 
@@ -22,7 +23,7 @@ export function mount(el) {
   $('mode').onclick = e => e.target.dataset.v && setPrefs({ mode: e.target.dataset.v });
   $('themes').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setPrefs({ [isDark(prefs()) ? 'dark' : 'light']: b.dataset.t }); };
   el.querySelector('.colors').oninput = e => color(e.target.dataset.c, e.target.value);
-  $('dup').onclick = () => { copy(current().colors, current().name + ' 2'); toast('Tema salvo nos seus temas.'); };
+  $('dup').onclick = () => { copy(current(), current().colors, current().name + ' 2'); toast('Tema salvo nos seus temas.'); };
   $('rm').onclick = () => { const id = current().id, slot = isDark(prefs()) ? 'dark' : 'light'; store.edit('themes/' + id, { gone: true }); setPrefs({ [slot]: slot === 'dark' ? 'azul' : 'vinho' }); toast('Tema excluído.', () => { store.edit('themes/' + id, { gone: false }); setPrefs({ [slot]: id }); }); };
   $('tname').oninput = e => { const c = current(); if (!(c.id in PRESETS)) store.edit('themes/' + c.id, { name: e.target.value || 'Meu tema' }); };
   el.addEventListener('change', e => { const k = e.target.dataset.font; if (k) setPrefs({ [k]: e.target.value }); });
@@ -32,8 +33,8 @@ export function mount(el) {
   $('ord').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const o = order(), i = o.indexOf(b.dataset.a), j = i + +b.dataset.n; if (o[j]) { [o[i], o[j]] = [o[j], o[i]]; setPrefs({ order: o }); $('ord').querySelector(`[data-a="${b.dataset.a}"][data-n="${b.dataset.n}"]:not(:disabled)`)?.focus(); } };
   refresh();
 }
-function copy(colors, name) { const p = prefs(), id = uid(), dark = isDark(p); store.edit('themes/' + id, { name, dark, colors: { ...colors }, at: Date.now() }); setPrefs({ [dark ? 'dark' : 'light']: id }); }
-function color(k, v) { const c = current(); c.id in PRESETS ? copy({ ...c.colors, [k]: v }, c.name + ' (meu)') : store.edit('themes/' + c.id, { colors: { ...c.colors, [k]: v } }); }
+function copy(from, colors, name) { const p = prefs(), id = uid(), dark = isDark(p); store.edit('themes/' + id, { name, dark, colors: { ...colors }, ...(from.art ? { art: from.art } : {}), at: Date.now() }); setPrefs({ [dark ? 'dark' : 'light']: id }); }
+function color(k, v) { const c = current(); c.id in PRESETS ? copy(c, { ...c.colors, [k]: v }, c.name + ' (meu)') : store.edit('themes/' + c.id, { colors: { ...c.colors, [k]: v } }); }
 const put = (id, v) => { const e = $(id); if (document.activeElement !== e && e.value !== String(v)) e.value = v; };
 export function refresh() {
   if (!root?.isConnected || !$('themes')) return;

@@ -24,6 +24,8 @@ const bow = (x, y, z, f = 'M') => `<g transform="translate(${x} ${y}) scale(${z}
 const cup = p('M22 40H70L66 76C65 84 60 87 46 87 32 87 27 84 26 76z', 'M') + l('M70 48C84 45 86 64 68 67', 'D', 5) + l('M70 48C84 45 86 64 68 67', 'M', 1.6) + e(46, 40, 24, 5, 'b');
 const steam = l('M38 28C34 22 42 19 38 12M50 28C46 22 54 19 50 12');
 
+export const PARTS = { p, l, c, e, leaf, rose, tulip, daisy, spark, paint }; // usadas também nos desenhos dos temas (js/arte.js)
+
 export const GROUPS = {
   'Flores e folhas': {
     rosa: ['Rosa', l('M50 48C52 66 48 80 50 95', 'K', 3) + leaf(51, 78, -28) + leaf(49, 70, 205) + rose(50, 32, 1.25)],

@@ -330,3 +330,9 @@ input.lt-on.lt-on.lt-on{padding-right:52px!important}
 
 .gshot{padding:0;border-radius:14px;overflow:hidden;width:100%;height:180px;background:var(--box)}.gshot img{display:block;width:100%;height:100%;object-fit:contain}.gshot.big{height:auto}.gshot.big img{height:auto}
 .gmiss{font-weight:600}.item .gmiss{display:block;color:var(--ink)}
+/* desenhos do tema (js/arte.js): estampa clara no fundo, jardim no fim da página e canto do cartão do dia. São só imagens de fundo: não recebem toques nem mudam o lugar do conteúdo. */
+body{background-image:var(--art-fundo,none);background-size:420px 520px;background-position:50% 0}
+.theme>span,.home .card{background-repeat:no-repeat}.home .card{background-image:var(--art-cartao,none);background-size:104px;background-position:right 10px top 10px}.theme>span{background-size:60px;background-position:right 8px top 6px}
+[data-arte] #main{background:var(--art-jardim) 50% 100%/360px 90px repeat-x;padding-bottom:130px}
+@media(max-width:860px){.home .card{background-size:58px}}@media(max-width:560px){.home .card{background-image:none}}
+@media(max-width:700px){[data-arte] #app{display:flex;flex-direction:column}[data-arte] #main{flex:1 0 auto;background-position:50% calc(100% - 74px);padding-bottom:190px}}
