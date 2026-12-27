@@ -149,13 +149,13 @@ ${l.card ? '' : `<div class="two"><label>${inc ? 'Recebi em' : 'Paguei em'}<inpu
 }
 
 /* cartões e faturas */
-const sinceFor = c => { let m = F.now(); while (F.dueDate(c, m) < today()) m = F.addM(m, 1); return m; };
+const sinceFor = c => { let m = F.addM(F.now(), -1); while (F.dueDate(c, m) < today()) m = F.addM(m, 1); return m; };
 export function cardForm(id, done) {
   const c = id ? store.get('cards/' + id) : { remind: 1440 }; if (!c) return;
   show(`<form class="edit" novalidate>${head(id ? 'Editar cartão' : 'Novo cartão')}
 <label>Nome do cartão<input data-l="cartao" name="name" maxlength="40" autocomplete="off" value="${esc(c.name)}" placeholder="Ex.: Nubank" ${id ? '' : 'autofocus'}></label>
 <div class="two"><label>Fecha no dia<input name="close" type="number" inputmode="numeric" min="1" max="31" value="${c.close || ''}" placeholder="1 a 31"></label><label>Vence no dia<input name="due" type="number" inputmode="numeric" min="1" max="31" value="${c.due || ''}" placeholder="1 a 31"></label></div>
-<p class="mute">Os dois dias aparecem na fatura e no aplicativo do cartão. Compra feita no dia do fechamento já vai para a fatura seguinte.</p>
+<p class="mute">Os dois dias aparecem na fatura e no aplicativo do cartão. Compra feita no dia do fechamento já vai para a fatura seguinte. Se o vencimento cair em fim de semana ou feriado, o planner passa para o próximo dia útil.</p>
 <label>Limite do cartão (opcional)${field('limit', c.limit || '')}</label><div id="first"></div>
 <details><summary>Mais opções</summary><div class="edit" style="padding:10px 0 0">${accPick('acc', 'A fatura é paga com', c.acc)}<label>Aviso do vencimento<select name="remind">${opts(F.REMIND, c.remind)}</select></label><label class="row chk" style="margin:0"><input type="checkbox" name="auto" ${c.auto ? 'checked' : ''}>Débito automático: marcar a fatura como paga no dia</label></div></details>
 ${foot(id ? `<button type="button" id="del">${c.off ? 'Voltar a usar' : 'Excluir'}</button>` : '')}</form>`, () => {

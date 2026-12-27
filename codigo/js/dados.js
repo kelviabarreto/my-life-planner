@@ -56,6 +56,9 @@ export const holidays = y => kept('h' + y, () => {
   return { [y + '-01-01']: 'Confraternização Universal', [plus(easter, -47)]: 'Carnaval (ponto facultativo)', [plus(easter, -2)]: 'Paixão de Cristo', [easter]: 'Páscoa', [y + '-04-21']: 'Tiradentes', [y + '-05-01']: 'Dia do Trabalho', [plus(easter, 60)]: 'Corpus Christi (ponto facultativo)', [y + '-09-07']: 'Independência do Brasil', [y + '-10-12']: 'Nossa Senhora Aparecida', [y + '-11-02']: 'Finados', [y + '-11-15']: 'Proclamação da República', [y + '-11-20']: 'Consciência Negra', [y + '-12-25']: 'Natal' };
 });
 export const holiday = d => holidays(+d.slice(0, 4))[d];
+/* dia em que os bancos funcionam: fora fim de semana, os feriados acima e a segunda de Carnaval. Feriado só da cidade ou do estado não conta */
+export const bankDay = d => date(d).getDay() % 6 > 0 && !holiday(d) && !holiday(plus(d, 1))?.startsWith('Carnaval');
+export const nextBankDay = d => { while (!bankDay(d)) d = plus(d, 1); return d; };
 export const eventsOn = d => kept('e' + d, () => events().filter(e => occurs(e, d)).sort((a, b) => (a.time || '').localeCompare(b.time || '') || a.t.localeCompare(b.t)));
 
 /* tarefas */

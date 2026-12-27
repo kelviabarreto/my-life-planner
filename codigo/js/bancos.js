@@ -33,9 +33,9 @@ export async function readBank(id) {
   for (const c of r.contas) { if (c.moeda && c.moeda !== 'BRL') continue; const card = c.tipo === 'CREDIT', x = store.get('baccs/' + c.id); change('baccs/' + c.id, { bank: id, kind: card ? 'cartao' : 'conta', name: c.nome || r.nome || 'Conta', last4: c.fim || '', bal: toCents(c.saldo), gone: false, ...(card && { limit: toCents(c.limite) || 0, due: +day(c.vence).slice(8) || x?.due || 0, close: +day(c.fecha).slice(8) || x?.close || 0 }) }); }
   return r;
 }
-/* dias de fechamento e vencimento mais comuns nas faturas */
+/* dia de fechamento mais comum nas faturas; o de vencimento desconta os feriados (F.dueDay) */
 const usual = l => { const n = {}; for (const d of l.filter(Boolean)) n[d] = (n[d] || 0) + 1; return +Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || 0; };
-export async function cardDays(a) { try { const l = await call('faturas', { p_conta: a.id }); return { due: usual(l.map(f => +day(f.vence).slice(8))) || a.due || 0, close: usual(l.map(f => +day(f.fecha).slice(8))) || a.close || 0 }; } catch { return { due: a.due || 0, close: a.close || 0 }; } }
+export async function cardDays(a) { try { const l = await call('faturas', { p_conta: a.id }); return { due: F.dueDay(l.map(f => day(f.vence))) || a.due || 0, close: usual(l.map(f => +day(f.fecha).slice(8))) || a.close || 0 }; } catch { return { due: a.due || 0, close: a.close || 0 }; } }
 
 /* onde cada conta do banco entra no planner. o: {to: 'novo' | id | '', from, name, close, due} */
 const blank = () => { const a = F.accounts(true).find(x => x.id === 'conta'), use = x => (x || 'conta') === 'conta'; return !!a && a.start == null && !store.get('accounts/conta')?.at && !F.moves().some(m => !m.card && (use(m.acc) || m.to === 'conta')) && !F.bills().some(b => !b.card && use(b.acc)); };
@@ -109,7 +109,7 @@ export async function leave(ids, wipe) {
   if (wipe) {
     const E = entries().filter(e => mine.has(e.acc)); const P = new Map(), look = k => P.has(k) ? { ...store.get(k), ...P.get(k) } : store.get(k); for (const e of E) undo(e, look, (k, v) => P.set(k, { ...P.get(k), ...v })); for (const [k, v] of P) if (!k.startsWith('moves/b_')) store.edit(k, v);
     for (const e of E) if (e.mv?.startsWith('b_') && store.get('moves/' + e.mv)) gone.push(['moves/' + e.mv, { gone: true }]);
-    for (const a of list) { const c = a.link?.startsWith('cards/') && store.get(a.link); if (c) { const p = { tb: null }; for (const k in c) if ((/^t_/.test(k) && c.tb?.[k.slice(2)] === c[k]) || (/^f_/.test(k) && c[k]?.bk)) p[k] = null; store.edit(a.link, p); } }
+    for (const a of list) { const c = a.link?.startsWith('cards/') && store.get(a.link); if (c) { const p = { tb: null }; for (const k in c) if (/^d_/.test(k) || (/^t_/.test(k) && c.tb?.[k.slice(2)] === c[k]) || (/^f_/.test(k) && c[k]?.bk)) p[k] = null; store.edit(a.link, p); } }
     for (const d of store.list('btx')) if (mine.has(d.id.split('.')[0])) gone.push(['btx/' + d.id, {}]);
   }
   await store.flush(); for (const a of list) gone.push(['baccs/' + a.id, wipe ? { gone: true } : { ...store.get('baccs/' + a.id), link: '', was: a.link || a.was || '', gone: true }]); for (const id of ids) gone.push(['banks/' + id, { gone: true }]);

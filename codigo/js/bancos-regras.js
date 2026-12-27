@@ -68,6 +68,8 @@ export function plan(got) {
   const usedMoves = new Set(all.filter(e => ['join', 'inst', 'new'].includes(e.as)).map(e => e.mv)), hand = F.moves().filter(m => !m.bk), linked = new Set(store.list('baccs').filter(b => b.link).map(b => b.link)), fresh = [];
   const drop = e => { if (e.as === 'new' && live(look('moves/' + e.mv)) && !look('moves/' + e.mv).mine) edit('moves/' + e.mv, { gone: true }); };
 
+  const billM = (c, f) => { const d = day(f.vence); return c && d ? F.dueMonth(c, d) : d.slice(0, 7); }; // mês da fatura
+
   /* 0. como o banco monta a fatura, aprendido com as compras que ele já disse em qual fatura estão e com as que ela mudou de fatura.
      late: quantos dias, a partir do fechamento, ainda entram na mesma fatura. way: que data vem nas parcelas seguintes (compra, lancamento ou mes), '' = ainda não sei */
   const habits = new Map();
@@ -75,7 +77,7 @@ export function plan(got) {
     const link = 'cards/' + c.id; if (habits.has(link)) return habits.get(link); const said = [], parts = [];
     const add = (x, b) => { if (x.v < 0 && F.isM(b)) (x.of ? x.k > 1 && !x.pd ? parts : [] : said).push([x.d, b, x.k]); };
     for (const e of all) if (e.link === link && e.as !== 'gone') { const m = e.as === 'new' && !e.of && look('moves/' + e.mv); add(e, m && live(m) && m.mine && m.inv ? m.inv : e.b); }
-    for (const g of got) if (store.get('baccs/' + g.acc).link === link) { const bill = new Map((g.bills || []).map(x => [x.id, day(x.vence).slice(0, 7)])); for (const r of g.list) if (bill.has(r.bill) && !byId.get(r.id)?.b && day(r.d)) add({ d: day(r.d), v: r.ty === 'CREDIT' || (!r.ty && r.v < 0) ? 1 : -1, of: r.of > 1 ? r.of : 0, k: r.k || 1, pd: day(r.pd) }, bill.get(r.bill)); }
+    for (const g of got) if (store.get('baccs/' + g.acc).link === link) { const bill = new Map((g.bills || []).map(x => [x.id, billM(c, x)])); for (const r of g.list) if (bill.has(r.bill) && !byId.get(r.id)?.b && day(r.d)) add({ d: day(r.d), v: r.ty === 'CREDIT' || (!r.ty && r.v < 0) ? 1 : -1, of: r.of > 1 ? r.of : 0, k: r.k || 1, pd: day(r.pd) }, bill.get(r.bill)); }
     const best = (l, hits) => l.map((o, i) => [o, hits(o), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2])[0], late = best([0, 1, 2, 3, 4, 5], n => said.filter(([d, b]) => F.invOf(c, plus(d, -n)) === b).length)[0];
     const [way, ok] = best(['lancamento', 'mes', 'compra'], w => parts.filter(([d, b, k]) => (w === 'mes' ? d.slice(0, 7) : F.addM(F.invOf(c, plus(d, -late)), w === 'compra' ? k - 1 : 0)) === b).length);
     const h = { late, way: ok ? way : '' }; habits.set(link, h); return h;
@@ -84,7 +86,7 @@ export function plan(got) {
   /* 1. o que é novo, o que mudou e o que voltou com outro número */
   const open = new Set(); for (const g of got) for (const r of g.list) { seen.add(r.id); if (r.st === 'PENDING') open.add(r.id); }
   for (const g of got) {
-    const b = store.get('baccs/' + g.acc), link = b.link, card = link.startsWith('cards/') ? F.card(acc(link)) : null, bill = new Map((g.bills || []).map(x => [x.id, day(x.vence).slice(0, 7)]));
+    const b = store.get('baccs/' + g.acc), link = b.link, card = link.startsWith('cards/') ? F.card(acc(link)) : null, bill = new Map((g.bills || []).map(x => [x.id, billM(card, x)]));
     for (const r of g.list) {
       const cents = toCents(r.v), d = day(r.d); if (!cents || !d) { if (cents !== 0) stat.lost++; continue; }
       const x = { id: r.id, acc: g.acc, link, d, v: Math.abs(cents) * (r.ty === 'CREDIT' || (!r.ty && (card ? cents < 0 : cents > 0)) ? 1 : -1), t: r.t || '', n: r.n || '', p: r.pid || '', op: r.op || '', eu: !!r.eu, k: r.of > 1 ? r.k || 1 : 0, of: r.of > 1 ? r.of : 0, b: bill.get(r.bill) || '', mcc: +r.mcc || 0, cat: r.cat || '', pd: day(r.pd) }; x.nk = keyOf(x.t, x.n);
@@ -126,11 +128,11 @@ export function plan(got) {
     }
   }
 
-  /* 2. totais das faturas informados pelo banco */
+  /* 2. totais e vencimentos das faturas informados pelo banco */
   const paidTill = new Map();
   for (const g of got) if (g.bills?.length) {
     const link = store.get('baccs/' + g.acc).link, c = F.card(acc(link)); if (!c) continue; const ms = [];
-    for (const f of g.bills) { const m = day(f.vence).slice(0, 7), v = toCents(f.total); if (!F.isM(m) || m < c.since) continue; ms.push(m); if (v == null || v < 0) continue; const cur = look(link), tb = cur.tb || {}; if ((cur['t_' + m] == null || cur['t_' + m] === tb[m]) && cur['t_' + m] !== v) edit(link, { ['t_' + m]: v, tb: { ...tb, [m]: v } }); }
+    for (const f of g.bills) { const m = billM(c, f), v = toCents(f.total); if (!F.isM(m) || m < c.since) continue; ms.push(m); if (F.keepsDue(day(f.vence)) && look(link)['d_' + m] !== day(f.vence)) edit(link, { ['d_' + m]: day(f.vence) }); if (v == null || v < 0) continue; const cur = look(link), tb = cur.tb || {}; if ((cur['t_' + m] == null || cur['t_' + m] === tb[m]) && cur['t_' + m] !== v) edit(link, { ['t_' + m]: v, tb: { ...tb, [m]: v } }); }
     if (ms.length) paidTill.set(link, ms.sort());
   }
   const total = (c, m) => look('cards/' + c.id)['t_' + m] ?? F.invoice(c, m)?.total ?? 0;
@@ -164,7 +166,7 @@ export function plan(got) {
     const link = store.get('baccs/' + g.acc).link, c = link.startsWith('cards/') && F.card(acc(link)); if (!c) continue;
     const mids = new Set([...F.moves().map(m => m.id), ...[...docs.keys()].filter(k => k.startsWith('moves/')).map(acc)]), where = m => m.inv || F.invOf(c, m.date);
     for (const f of [...(g.bills || [])].sort((a, b) => day(a.vence).localeCompare(day(b.vence)))) {
-      const due = day(f.vence), M = due.slice(0, 7), said = toCents(f.total); if (!F.isM(M) || M < c.since || due >= T || said == null || said <= 0) continue;
+      const due = day(f.vence) && F.bankDue(day(f.vence)), M = billM(c, f), said = toCents(f.total); if (!F.isM(M) || M < c.since || due >= T || said == null || said <= 0) continue;
       const part = m => { const i = F.range(where(m), M).length - 1; return where(m) <= M && i < (m.n || 1) ? F.split(m.v, m.n || 1, i) * (m.back ? -1 : 1) : 0; };
       let over = -said + (F.invoice(c, M)?.lines || []).reduce((s, l) => s + (l.src === 'rest' || (l.src === 'bill' && l.paid) ? l.v : 0), 0); for (const id of mids) { const m = look('moves/' + id); if (live(m) && m.k === 's' && m.card === c.id) over += part(m); }
       const mine = all.filter(e => e.link === link && ['new', 'inst'].includes(e.as) && e.mv), told = g.list.some(r => r.bill === f.id);
@@ -218,7 +220,7 @@ export function plan(got) {
   }
 
   /* 5. fatura antiga que o banco já substituiu por outra: foi paga por fora */
-  for (const [link, ms] of paidTill) { const c = F.card(acc(link)); for (const w of waiting().filter(e => e.link === link && far(e.d, T) > 3)) { const m = payInv(c, { d: w.d, v: -w.v }, 'nada'); Object.assign(w, { as: 'pay', mv: c.id, m }); mark(w); } for (const m of ms.slice(0, -1)) if (!look(link)['f_' + m]?.d && F.dueDate(c, m) < T) { const v = total(c, m); if (v > 0) edit(link, { ['f_' + m]: { d: F.dueDate(c, m), v, acc: 'nada', rest: 0, bk: true } }); } }
+  for (const [link, ms] of paidTill) { const c = F.card(acc(link)); for (const w of waiting().filter(e => e.link === link && far(e.d, T) > 3)) { const m = payInv(c, { d: w.d, v: -w.v }, 'nada'); Object.assign(w, { as: 'pay', mv: c.id, m }); mark(w); } for (const m of ms.slice(0, -1)) if (!look(link)['f_' + m]?.d && F.dueDate(look(link), m) < T) { const v = total(c, m); if (v > 0) edit(link, { ['f_' + m]: { d: F.dueDate(look(link), m), v, acc: 'nada', rest: 0, bk: true } }); } }
 
   /* 6. grava a lista de movimentos, um registro por conta e mês */
   for (const e of touched) { const put = (p, k, v) => docs.set(p, { ...(docs.get(p) || store.get(p)), [k]: v }); if (e.oldId) put(e.oldPath, 'x_' + e.oldId, null); put(e.path, 'x_' + e.id, pack(e)); }
