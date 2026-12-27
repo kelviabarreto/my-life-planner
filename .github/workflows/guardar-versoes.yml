@@ -1,181 +1,106 @@
 # Guarda cada versão nova do My Life Planner na pasta "codigo" deste repositório.
 # Roda sozinho, uma vez por hora. Só mexe na pasta "codigo"; o site continua igual.
 name: Guardar versões do planner
+
 on:
-  
-schedule:
-    - 
-cron: '17 * * * *'
-  
-workflow_dispatch:
-  
-push:
-    
-paths: ['.github/workflows/guardar-versoes.yml']
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/guardar-versoes.yml']
+
 permissions:
-  
-contents: write
+  contents: write
+
 concurrency:
-  
-group: guardar-versoes
+  group: guardar-versoes
+
 jobs:
-  
-guardar:
-    
-runs-on: ubuntu-latest
-    
-timeout-minutes: 10
-    
-env:
-      
-TOKEN: ${{ github.token }}
-      
-BANCO: https://dsppddgaraonlnbechju.supabase.co
-      
-# Chave pública, a mesma que já está no site. Ela só permite ler as telas.
-      
-CHAVE: sb_publishable_fo1arG7pTexoi289sawfsw_liFo0Aeg
-    
-steps:
-      - 
-name: Buscar e guardar
-        
-run: |
-          
-git clone --quiet "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
-          
-cd repo
-          
-git config user.name 'github-actions[bot]'
-          
-git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          
-python3 - <<'FIM'
-          
-import base64, gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, time, urllib.request
-          
-PASTA = pathlib.Path('codigo')
-          
-NOME = re.compile(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*(\.[A-Za-z0-9_-]+)+')
-          
-def git(*args, **env):
-              
-return subprocess.run(['git', *args], check=True, text=True, stdout=subprocess.PIPE, env={**os.environ, **env}).stdout.strip()
-          
-def buscar(filtro):
-              
-pedido = urllib.request.Request(os.environ['BANCO'] + '/rest/v1/telas?' + filtro, headers={'apikey': os.environ['CHAVE']})
-              
-for tentativa in range(3):
-                  
-try:
-                      
-with urllib.request.urlopen(pedido, timeout=60) as r:
-                          
-return json.load(r)
-                  
-except OSError as erro:
-                      
-print('Tentativa', tentativa + 1, 'falhou:', erro)
-                      
-time.sleep(5 * (tentativa + 1))
-              
-# Na rodada automática, espera a próxima hora em vez de mandar e-mail de erro.
-              
-print('::warning::O banco do planner não respondeu.')
-              
-sys.exit(0 if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' else 1)
-          
-marca = PASTA / 'versao.txt'
-          
-guardada = int(marca.read_text().split()[0]) if marca.exists() else 0
-          
-novas = 0
-          
-for linha in buscar(f'select=versao,soma,publicado&versao=gt.{guardada}&order=versao.asc'):
-              
-versao, dia = int(linha['versao']), linha['publicado'][:10]
-              
-achado = buscar(f'select=conteudo&versao=eq.{versao}')
-              
-if not achado:
-                  
-continue
-              
-conteudo = achado[0]['conteudo']
-              
-if hashlib.sha256(conteudo.encode()).hexdigest() != linha['soma']:
-                  
-sys.exit(f'A versão {versao} chegou incompleta. Nada foi mudado.')
-              
-telas = json.loads(conteudo)
-              
-fontes = telas.get('fontes')
-              
-if not fontes:
-                  
-print(f'Versão {versao}: é anterior às páginas separadas, pulei.')
-                  
-continue
-              
-arquivos = json.loads(gzip.decompress(base64.b64decode(fontes['arquivos'])))
-              
-arquivos.update(zip(fontes['bibliotecas'], telas['libs']))
-              
-for nome in arquivos:
-                  
-if not NOME.fullmatch(nome):
-                      
-sys.exit(f'Nome de arquivo inesperado: {nome!r}. Nada foi mudado.')
-              
-arquivos['versao.txt'] = f'{versao}\nPublicada em {dia}\n'
-              
-arquivos['LEIA.txt'] = 'Cópia automática das páginas do My Life Planner.\nNão edite aqui: a próxima versão substitui esta pasta inteira.\nAs versões antigas estão no histórico (History) do GitHub.\n'
-              
-shutil.rmtree(PASTA, ignore_errors=True)
-              
-for nome, texto in arquivos.items():
-                  
-destino = PASTA / nome
-                  
-destino.parent.mkdir(parents=True, exist_ok=True)
-                  
-destino.write_bytes(texto.encode())
-              
-git('add', '-A', '--force', '--', str(PASTA))
-              
-git('commit', '--quiet', '-m', f'Planner versão {versao}', GIT_AUTHOR_DATE=linha['publicado'])
-              
-novas += 1
-              
-print(f'Versão {versao} guardada: {len(arquivos)} arquivos.')
-          
-# O GitHub desliga tarefas de repositórios parados por 60 dias. Um registro a cada 40 dias evita isso.
-          
-if not novas and marca.exists() and time.time() - int(git('log', '-1', '--format=%ct')) > 40 * 86400:
-              
-(PASTA / 'conferido.txt').write_text(time.strftime('Última conferência: %Y-%m-%d\n'))
-              
-git('add', '--force', '--', str(PASTA))
-              
-git('commit', '--quiet', '-m', 'Conferência automática, sem versão nova')
-              
-novas = 1
-          
-if novas:
-              
-try:
-                  
-git('push', '--quiet')
-              
-except subprocess.CalledProcessError:
-                  
-git('pull', '--rebase', '--quiet')
-                  
-git('push', '--quiet')
-          
-else:
-              
-print('Nenhuma versão nova.')
-          
-FIM
+  guardar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TOKEN: ${{ github.token }}
+      BANCO: https://dsppddgaraonlnbechju.supabase.co
+      # Chave pública, a mesma que já está no site. Ela só permite ler as telas.
+      CHAVE: sb_publishable_fo1arG7pTexoi289sawfsw_liFo0Aeg
+    steps:
+      - name: Buscar e guardar
+        run: |
+          git clone --quiet "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          cd repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 - <<'FIM'
+          import base64, gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, time, urllib.request
+
+          PASTA = pathlib.Path('codigo')
+          NOME = re.compile(r'[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*(\.[A-Za-z0-9_-]+)+')
+
+          def git(*args, **env):
+              return subprocess.run(['git', *args], check=True, text=True, stdout=subprocess.PIPE, env={**os.environ, **env}).stdout.strip()
+
+          def buscar(filtro):
+              pedido = urllib.request.Request(os.environ['BANCO'] + '/rest/v1/telas?' + filtro, headers={'apikey': os.environ['CHAVE']})
+              for tentativa in range(3):
+                  try:
+                      with urllib.request.urlopen(pedido, timeout=60) as r:
+                          return json.load(r)
+                  except OSError as erro:
+                      print('Tentativa', tentativa + 1, 'falhou:', erro)
+                      time.sleep(5 * (tentativa + 1))
+              # Na rodada automática, espera a próxima hora em vez de mandar e-mail de erro.
+              print('::warning::O banco do planner não respondeu.')
+              sys.exit(0 if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' else 1)
+
+          marca = PASTA / 'versao.txt'
+          guardada = int(marca.read_text().split()[0]) if marca.exists() else 0
+          novas = 0
+
+          for linha in buscar(f'select=versao,soma,publicado&versao=gt.{guardada}&order=versao.asc'):
+              versao, dia = int(linha['versao']), linha['publicado'][:10]
+              achado = buscar(f'select=conteudo&versao=eq.{versao}')
+              if not achado:
+                  continue
+              conteudo = achado[0]['conteudo']
+              if hashlib.sha256(conteudo.encode()).hexdigest() != linha['soma']:
+                  sys.exit(f'A versão {versao} chegou incompleta. Nada foi mudado.')
+              telas = json.loads(conteudo)
+              fontes = telas.get('fontes')
+              if not fontes:
+                  print(f'Versão {versao}: é anterior às páginas separadas, pulei.')
+                  continue
+              arquivos = json.loads(gzip.decompress(base64.b64decode(fontes['arquivos'])))
+              arquivos.update(zip(fontes['bibliotecas'], telas['libs']))
+              for nome in arquivos:
+                  if not NOME.fullmatch(nome):
+                      sys.exit(f'Nome de arquivo inesperado: {nome!r}. Nada foi mudado.')
+              arquivos['versao.txt'] = f'{versao}\nPublicada em {dia}\n'
+              arquivos['LEIA.txt'] = 'Cópia automática das páginas do My Life Planner.\nNão edite aqui: a próxima versão substitui esta pasta inteira.\nAs versões antigas estão no histórico (History) do GitHub.\n'
+
+              shutil.rmtree(PASTA, ignore_errors=True)
+              for nome, texto in arquivos.items():
+                  destino = PASTA / nome
+                  destino.parent.mkdir(parents=True, exist_ok=True)
+                  destino.write_bytes(texto.encode())
+              git('add', '-A', '--force', '--', str(PASTA))
+              git('commit', '--quiet', '-m', f'Planner versão {versao}', GIT_AUTHOR_DATE=linha['publicado'])
+              novas += 1
+              print(f'Versão {versao} guardada: {len(arquivos)} arquivos.')
+
+          # O GitHub desliga tarefas de repositórios parados por 60 dias. Um registro a cada 40 dias evita isso.
+          if not novas and marca.exists() and time.time() - int(git('log', '-1', '--format=%ct')) > 40 * 86400:
+              (PASTA / 'conferido.txt').write_text(time.strftime('Última conferência: %Y-%m-%d\n'))
+              git('add', '--force', '--', str(PASTA))
+              git('commit', '--quiet', '-m', 'Conferência automática, sem versão nova')
+              novas = 1
+
+          if novas:
+              try:
+                  git('push', '--quiet')
+              except subprocess.CalledProcessError:
+                  git('pull', '--rebase', '--quiet')
+                  git('push', '--quiet')
+          else:
+              print('Nenhuma versão nova.')
+          FIM
