@@ -15,7 +15,7 @@ const css = f => `font-family:"${f}",${script(f) ? 'cursive' : 'sans-serif'}!imp
 
 /* Uma cor que sumiria no fundo do tema (escura no tema escuro, clara no claro) é misturada com a cor do texto. O fundo escuro do dia de hoje fica com a cor dele. */
 const safe = c => { const b = current().colors?.bg, bg = hue(b) && b !== 'auto' ? b : PRESETS.vinho.colors.bg; return contrast(c, bg) < 3 ? `color-mix(in srgb,${c} 45%,var(--ink))` : c; };
-const paintTint = (sel, c) => c === 'auto' ? '' : `${sel}:not(.wday.today *,.hnext *){color:${safe(c)}!important}`;
+const paintTint = (sel, c) => c === 'auto' ? '' : `${sel}:not(.wday.today *,.hnext *,.cface *){color:${safe(c)}!important}`;
 
 const sheet = document.createElement('style'); document.head.append(sheet); let last = '';
 export function paint() {

@@ -6,12 +6,12 @@
    bills/<id>    conta fixa, salário, assinatura ou parcelamento: {k: s|e, t, v, day, from, to, every: meses, cat, acc, card, vari: valor muda todo mês, auto: mês em que
                    começou o débito automático, n: total de parcelas, n0: número da primeira, remind, note, exact: vence sempre no dia escrito, mesmo sem banco, was: [{to, v, day, card}]: como era até um mês,
                    m_<AAAA-MM>: {paid: dia, v, acc, due, skip, no}: o que aconteceu naquele mês}
-   cards/<id>    {name, close, due, limit, acc, since: primeira fatura acompanhada, auto, remind, was: [{to, close, due}], off,
+   cards/<id>    {name, color: uma de TINTS, close, due, limit, acc, since: primeira fatura acompanhada, auto, remind, was: [{to, close, due}], off,
                    t_<mês>: total informado da fatura, f_<mês>: {d, v, acc, rest: o que ficou para a próxima, no}, d_<mês>: vencimento informado pelo banco}
    accounts/<id> {name, start: saldo inicial, from, main, off}     budgets/<mês> {total, c_<categoria>}: vale desse mês em diante
-   saves/<id>    {t, kind: reserva|meta|compra|invest, type, goal, due, start, from, off, p_<data>: {v, at}: valor conferido naquele dia}
-   fcats/<id>    {name, k, icon, gone, at}     config/fin {done: já passou pelo começo}
-   O que vem dos bancos (bk, nk, sure, mine, raw, tb) está explicado em js/bancos-regras.js.
+   saves/<id>    {t, kind: reserva|meta|compra|invest, type, goal, month: quanto quer guardar por mês, due, start, from, off, p_<data>: {v, at}: valor conferido naquele dia}
+   fcats/<id>    {name, k, icon, gone, at}     config/fin {done: já passou pelo começo, wiz, step: passo do começo, zero: quando recomeçou do zero (js/zerar.js)}
+   Tudo é preenchido à mão. O que veio dos bancos até a versão 34 (bk, nk, sure, mine, raw, tb) está explicado em js/bancos-regras.js.
    Regra principal: a compra no cartão entra no mês em que a fatura vence, dentro da fatura, e por isso nunca é somada duas vezes.
    O vencimento da fatura e da conta fixa em dia sem banco passa para o próximo dia útil (exact desliga em uma conta; entradas não mudam). Elas continuam no mês delas, mesmo quando esse dia cai no mês seguinte. */
 import * as store from './store.js';
@@ -27,6 +27,10 @@ export const EVERY = { 1: 'Todo mês', 2: 'A cada 2 meses', 3: 'A cada 3 meses',
 export const KINDS = { reserva: 'Reserva de emergência', meta: 'Meta de economia', compra: 'Objetivo de compra', invest: 'Investimento' };
 export const TYPES = ['Poupança', 'Tesouro Direto', 'CDB, LCI ou LCA', 'Fundo', 'Ações', 'Previdência', 'Outro'];
 export const REMIND = { '': 'Sem aviso', 0: 'No dia', 1440: '1 dia antes', 4320: '3 dias antes' };
+
+/* cores dos cartões desenhados: escuras, para o texto branco ser lido em qualquer tema */
+export const TINTS = { vinho: ['Vinho', '#6d1a36'], roxo: ['Roxo', '#5b2a86'], azul: ['Azul', '#1d4378'], verde: ['Verde', '#1c5a47'], laranja: ['Laranja', '#a3440d'], rosa: ['Rosa', '#a63567'], dourado: ['Dourado', '#735410'], grafite: ['Grafite', '#34323b'] };
+export const tint = c => TINTS[c.color] ? c.color : Object.keys(TINTS)[Math.max(0, cards().findIndex(x => x.id === c.id)) % 8];
 
 /* dinheiro */
 const MAX = 1e11;
@@ -72,7 +76,7 @@ export const saves = () => all('saves').filter(s => s.t);
 export const card = id => cards().find(c => c.id === id);
 export const bill = id => bills().find(b => b.id === id);
 export const save = id => saves().find(s => s.id === id);
-export const empty = () => !moves().length && !bills().length && !cards().length && !saves().length && !all('accounts').length;
+export const empty = () => !moves().length && !bills().length && !cards().length && !saves().length && !all('accounts').some(a => a.name);
 
 /* categorias: as prontas podem ser renomeadas; uma excluída continua dando nome ao que já foi lançado */
 export function cats(k = 's', old = false) {
@@ -123,7 +127,7 @@ export function invoice(c, m) {
   day(); return kept('inv' + c.id + m, () => {
     if (m < c.since) return null; const lines = [], total = () => lines.reduce((s, l) => s + l.v, 0);
     const prev = c['f_' + addM(m, -1)]; if (prev?.d && prev.rest) lines.push({ src: 'rest', t: prev.rest > 0 ? 'Restante da fatura anterior' : 'Crédito da fatura anterior', v: prev.rest, cat: 'outros', date: closing(c, addM(m, -1)) });
-    for (const x of cardMoves(c.id)) { const i = diffM(x.first, m); if (i >= 0 && i < x.n) lines.push({ src: 'move', id: x.id, card: c.id, k: 's', t: x.t || cat(x.cat).name, v: split(x.v, x.n, i) * (x.back ? -1 : 1), cat: x.cat, date: x.date, n: x.n > 1 ? i + 1 : 0, of: x.n > 1 ? x.n : 0, back: x.back, bk: x.bk }); }
+    for (const x of cardMoves(c.id)) { const i = diffM(x.first, m); if (i >= 0 && i < x.n) lines.push({ src: 'move', id: x.id, card: c.id, k: 's', t: x.t || cat(x.cat).name, v: split(x.v, x.n, i) * (x.back ? -1 : 1), cat: x.cat, date: x.date, n: x.n > 1 ? i + 1 : 0, of: x.n > 1 ? x.n : 0, back: x.back, bk: x.bk, note: x.note }); }
     for (const b of cardBills(c.id)) for (const bm of [addM(m, -2), addM(m, -1), m]) { const o = occ(b, bm); if (o && o.card === c.id && invOf(c, o.date) === m) lines.push(o); }
     lines.sort((a, b) => a.date.localeCompare(b.date)); const sum = total(), said = c['t_' + m];
     if (said != null && said !== sum) lines.push({ src: 'diff', t: said > sum ? 'Compras sem detalhe' : 'Diferença para o total informado', v: said - sum, cat: 'outros', date: closing(c, m) });
@@ -160,6 +164,11 @@ export const waiting = () => { day(); return kept('wait', () => range(first(), n
 export const coming = n => { const a = today(), b = plus(a, n); return [...new Set([addM(a.slice(0, 7), -1), a.slice(0, 7), b.slice(0, 7)])].flatMap(m => month(m).out).filter(l => !l.paid && l.v > 0 && l.date >= a && l.date <= b); };
 export const carried = m => month(addM(m, -1)).out.filter(l => l.src !== 'move' && l.date.slice(0, 7) === m); // faturas e contas do mês anterior que o dia útil empurrou para este
 export const dueOn = d => [...carried(d.slice(0, 7)), ...month(d.slice(0, 7)).out].filter(l => l.date === d && l.v > 0 && (l.src !== 'move' || !l.paid));
+export function agenda(m) { // as contas de um mês, para marcar o que já foi pago. No mês atual entram também as atrasadas e o que o dia útil empurrou para cá
+  const x = month(m), cur = m === now(), old = cur ? late() : [], is = l => old.some(o => ref(o) === ref(l)), extra = cur ? carried(m).filter(l => !l.paid && l.v > 0 && l.date >= today()) : [];
+  const open = [...extra, ...x.out].filter(l => !l.paid && l.v > 0 && !is(l)), paid = x.out.filter(l => l.paid && l.src !== 'move' && l.v > 0), soon = x.inn.filter(l => !l.paid);
+  return { late: old, open, paid, wait: cur ? [...new Map([...waiting(), ...soon].map(l => [ref(l), l])).values()] : soon, got: x.inn.filter(l => l.paid && l.src === 'bill'), rest: sum([...old, ...open]) };
+}
 export const toRemind = d => dueOn(d).filter(l => !l.paid && !l.auto && l.remind !== '' && l.remind != null).map(l => ({ id: l.src + l.id, t: (l.src === 'inv' ? l.t : 'Conta: ' + l.t), remind: +l.remind })); // sem o valor, porque o aviso aparece na tela bloqueada
 
 /* marcar como pago ou recebido. Devolve como desfazer. */
@@ -200,6 +209,14 @@ export const deposits = id => [...puts(id)].sort((a, b) => b.date.localeCompare(
 export const stored = (d = today()) => sum(saves().filter(s => !s.off), s => worth(s, d));
 export const wealth = d => total(d) + stored(d);
 export function perMonth(s) { const g = s.goal - worth(s); if (!(s.goal > 0) || g <= 0 || !s.due || s.due < today()) return 0; return Math.ceil(g / Math.max(1, diffM(now(), s.due.slice(0, 7)))); }
+export const putOn = (s, m) => sum(puts(s.id).filter(x => x.date.slice(0, 7) === m), x => x.out ? -x.v : x.v); // quanto guardou neste mês
+export function monthGoal(s) { // quanto guardar neste mês: o que ela escolheu ou, com meta e prazo, o que falta dividido pelos meses. O que já guardou no mês não muda a conta
+  if (s.month > 0) return s.month; const m = now(), g = s.goal - (worth(s) - putOn(s, m)); return s.goal > 0 && g > 0 && s.due && s.due >= today() ? Math.ceil(g / Math.max(1, diffM(m, s.due.slice(0, 7)))) : 0;
+}
+export function arrives(s) { // em que mês chega na meta guardando o valor escolhido, sem contar rendimento
+  const g = s.goal - worth(s); if (!(s.goal > 0) || g <= 0 || !(s.month > 0)) return ''; const n = Math.ceil(Math.max(0, g - Math.max(0, s.month - putOn(s, now()))) / s.month); return n > 600 ? '' : addM(now(), n);
+}
+export const toSave = () => sum(saves().filter(s => !s.off), s => Math.max(0, monthGoal(s) - putOn(s, now()))); // o que ainda falta guardar neste mês
 export const fixed = () => { const m = addM(now(), 1); return sum(bills().filter(b => b.k === 's' && !b.n), b => { if ((b.to && b.to < m) || b.from > addM(m, 12)) return 0; return Math.round(ruleOf(b, m).v / (b.every || 1)); }); }; // custo fixo médio por mês
 
 /* orçamento: o limite vale do mês em que foi escrito em diante */

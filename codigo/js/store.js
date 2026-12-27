@@ -82,10 +82,10 @@ export const pending = () => dirty.size + busy.size;
 
 /* Backup */
 export const COLLECTIONS = ['config', 'themes', 'days', 'weeks', 'months', 'years', 'events', 'tasks', 'lists', 'items', 'pages', 'ink', 'habits', 'marks', 'decor', 'boards', 'folders', 'goals', 'subjects', 'topics', 'sessions', 'health', 'cares', 'workouts', 'gyms', 'moves', 'bills', 'cards', 'accounts', 'saves', 'budgets', 'fcats', 'banks', 'baccs', 'btx', 'brules'];
-export async function readAll() {
+export async function readAll(cols = COLLECTIONS) {
   if (!db || !(await flush())) throw new Error('Ainda há mudanças sem salvar. Confira a internet e tente de novo.');
   const docs = {};
-  for (const c of COLLECTIONS) {
+  for (const c of cols) {
     const s = await db.collection(c).get();
     for (const d of s.docs) docs[c + '/' + d.id] = d.data();
   }

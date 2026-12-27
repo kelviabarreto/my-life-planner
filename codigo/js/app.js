@@ -30,7 +30,6 @@ import * as ajustes from './areas/ajustes.js';
 import { mural } from './mural.js';
 import { calm } from './ui.js';
 import { addMenu, searchBox, close } from './formularios.js';
-import * as bancos from './bancos.js';
 import * as lembretes from './lembretes.js';
 
 const AREAS = { inicio, habitos, calendario, tarefas, metas, financas, estudos, diario, academia, bem, listas, quadros, caneta, personalizar, ajustes };
@@ -100,7 +99,7 @@ async function start(u) {
   banco.setFault(e => { const t = e ? NOTE[e.code] ?? '' : ''; if (ready && t !== notice) { notice = t; $('notice').hidden = !t; $('notice').textContent = t; } if (!ready && e) { $('notice').hidden = false; $('notice').textContent = t || 'Sem internet. Na primeira vez neste aparelho, o planner precisa dela para buscar seus dados. Vou continuar tentando.'; } });
   await store.open(u.id, s => { $('status').textContent = TEXT[s]; }); fotos.begin(u.id);
   await Promise.all([store.follow('config', 'config'), store.follow('themes', 'themes'), inicio.follow(), ...['weeks', 'months', 'years', 'events', 'tasks', 'lists', 'items', 'pages', 'habits', 'marks', 'decor', 'boards', 'folders', 'goals', 'subjects', 'topics', 'sessions', 'health', 'cares', 'workouts', 'gyms', 'moves', 'bills', 'cards', 'accounts', 'saves', 'budgets', 'fcats', 'banks', 'baccs', 'btx', 'brules'].map(c => store.follow(c, c))]);
-  $('notice').hidden = true; ready = true; theme.paint(); letras.paint(); icone.apply(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin(); bancos.begin();
+  $('notice').hidden = true; ready = true; theme.paint(); letras.paint(); icone.apply(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin();
   store.onChange(paths => {
     if (paths.some(p => /^(config|themes)\//.test(p))) { theme.paint(); letras.paint(); icone.apply(); nav(); }
     late.push(...paths); calm(redraw);

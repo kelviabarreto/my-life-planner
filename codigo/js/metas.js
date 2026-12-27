@@ -67,7 +67,7 @@ export function progressText(g) {
   if (g.mode === 'numero') return `${num(current(g))} de ${fmt(g, g.goal)}`;
   if (g.mode === 'medida') return `${fmt(g, current(g))} agora, meta de ${fmt(g, g.goal)}`;
   if (g.mode === 'mao') return `${pct(g)}%`;
-  if (g.mode === 'poupar') { const s = F.save(g.save); return s ? `${F.money(F.worth(s))} de ${F.money(s.goal)}` : 'O lugar onde guardava foi excluído'; }
+  if (g.mode === 'poupar') { const s = F.save(g.save); return s ? `${F.money(F.worth(s))} de ${F.money(s.goal)}` : g.status === 'feita' ? 'Concluída' : g.save ? 'O lugar onde guardava foi excluído' : 'Escolha onde o dinheiro vai ficar'; }
   const p = parts(g); return p.all ? `${p.done} de ${p.all} ${p.all === 1 ? 'etapa' : 'etapas'}` : 'Sem etapas ainda';
 }
 export const days = d => Math.round((date(d) - date(today())) / 864e5);

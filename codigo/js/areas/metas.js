@@ -61,7 +61,7 @@ function one() {
   // Botões rápidos: tudo o que se soma no mesmo dia vira um registro só.
   const id = cur, quick = (m, v) => { const k = `r_q_${m}_${today()}`; store.edit(path, { [k]: v == null ? null : { note: '', ...store.get(path)[k], d: today(), m, v, at: Date.now() } }); };
   const reach = v => { const g = M.get(id), old = +g[`r_q_numero_${today()}`]?.v || 0, d = Math.round((old + Math.max(0, v) - M.current(g)) * 100) / 100; if (d !== old) record(id, () => quick('numero', d || null)); };
-  $('gmode').addEventListener('click', e => { const b = e.target.closest('[data-add],[data-rec],[data-how]'); if (!b) return; if (b.dataset.add) reach(M.current(M.get(id)) + +b.dataset.add); else if (b.dataset.how !== undefined) { goalForm(id); $('dlg').querySelector('[name=mode]').focus(); } else recordForm(id); });
+  $('gmode').addEventListener('click', e => { const b = e.target.closest('[data-add],[data-rec],[data-how],[data-place]'); if (!b) return; if (b.dataset.place !== undefined) return goalForm(id); if (b.dataset.add) reach(M.current(M.get(id)) + +b.dataset.add); else if (b.dataset.how !== undefined) { goalForm(id); $('dlg').querySelector('[name=mode]').focus(); } else recordForm(id); });
   $('gmode').addEventListener('change', e => { if (e.target.id === 'gnow') reach(number(e.target.value)); if (e.target.id === 'grange') refresh(); }); $('gmode').addEventListener('input', e => { if (e.target.id === 'grange') quick('mao', +e.target.value); });
   $('glog').onclick = e => { const b = e.target.closest('[data-log],[data-full]'); if (!b) return; if (b.dataset.log) recordForm(id, b.dataset.log); else { full = !full; refresh(); } };
   $('sbtn').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.b === 'new') return stepForm(id); const was = steps(), g = M.get(id); put([...was, ...M.split(g).map(v => ({ t: '', done: false, date: '', v, m: g.mode }))]); toast('Objetivos criados. Toque em um para mudar.', () => put(was)); };
@@ -85,7 +85,7 @@ function history(g) {
 }
 const stepRow = (s, i) => `<div class="item ${s.done ? 'done' : ''}"><button type="button" class="ck" aria-pressed="${!!s.done}" aria-label="Concluir ${esc(s.t)}" data-ck="${i}" data-k="c${i}">${icon('check')}</button><div class="two-in stp"><input data-l="etapa" value="${esc(s.t)}" data-i="${i}" data-f="t" maxlength="200" aria-label="Etapa"><input type="date" value="${esc(s.date)}" data-i="${i}" data-f="date" aria-label="Prazo da etapa" class="${s.date ? '' : 'nodate'}"></div><button type="button" class="sq" data-rm="${i}" aria-label="Remover ${esc(s.t)}">${icon('x')}</button></div>`;
 
-function moneyBtn(g) { const s = F.save(g.save); return `<div class="row" style="margin-top:12px">${s && !s.off ? `<button type="button" class="main" data-fin-new="g" data-save="${esc(s.id)}" data-k="put">Guardar dinheiro</button>` : ''}<a href="#financas/guardado">Abrir em Finanças</a></div>`; }
+function moneyBtn(g) { const s = F.save(g.save); return `<div class="row" style="margin-top:12px">${s && !s.off ? `<button type="button" class="main" data-fin-new="g" data-save="${esc(s.id)}" data-k="put">Guardar dinheiro</button>` : s ? '' : '<button type="button" class="main" data-place data-k="place">Escolher onde guardar</button>'}<a href="#financas/guardado">Abrir em Finanças</a></div>`; }
 
 export function refresh() {
   if (!root?.isConnected) return; if (cur) return refreshOne(); if (!$('out')) return; draws.forEach(f => f()); if (tab === 'periodo') return;

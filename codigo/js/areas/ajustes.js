@@ -56,7 +56,7 @@ async function read() {
     const j = JSON.parse(await f.text()), docs = Object.entries(j.docs || {});
     if (j.app !== APP || j.version !== 1 || !docs.length || !docs.every(([p, v]) => OK.test(p) && v && typeof v === 'object' && !Array.isArray(v))) throw 0;
     file = j.docs; album = j.photos && typeof j.photos === 'object' ? j.photos : null; const n = c => docs.filter(([p]) => p.startsWith(c + '/')).length;
-    $('what').textContent = `Backup${/^\d{4}-\d\d-\d\d$/.test(j.date) ? ' de ' + br(j.date) : ''}: ${n('days')} dias, ${n('events')} compromissos, ${n('tasks')} tarefas, ${n('items')} itens de listas, ${n('pages')} folhas, ${n('goals')} metas, ${n('boards')} quadros e ${album ? Object.keys(album).length : 0} fotos.`; $('conf').hidden = false;
+    $('what').textContent = `Backup${/^\d{4}-\d\d-\d\d$/.test(j.date) ? ' de ' + br(j.date) : ''}: ${n('days')} dias, ${n('events')} compromissos, ${n('tasks')} tarefas, ${n('items')} itens de listas, ${n('pages')} folhas, ${n('goals')} metas, ${n('boards')} quadros, ${n('moves')} lançamentos de Finanças e ${album ? Object.keys(album).length : 0} fotos.`; if (j.part === 'financas') $('what').textContent = `Backup só de Finanças${/^\d{4}-\d\d-\d\d$/.test(j.date) ? ' de ' + br(j.date) : ''}: ${n('moves')} lançamentos, ${n('bills')} contas e entradas fixas, ${n('cards')} cartões e ${n('saves')} lugares com dinheiro guardado. A ligação com os bancos não volta.`; $('conf').hidden = false;
   } catch { file = null; m.textContent = 'Este arquivo não é um backup do My Life Planner, ou está incompleto. Nada foi alterado.'; }
 }
 async function restore() {
