@@ -38,9 +38,9 @@ const TEXT = { open: 'Abrindo…', saving: 'Salvando…', saved: 'Tudo salvo', r
 let area = null, ready = false, deco = null, dpage = '';
 
 function nav() {
-  // No computador aparecem todas; no tablet e no celular, quatro e o botão Mais. No celular, o Adicionar (#plus) fica no meio da barra, onde não cobre nada.
+  // No computador aparecem todas; no tablet e no celular, quatro e o botão Mais. No celular, o Adicionar (#plus) é o último da barra, depois do Mais.
   const all = tabs(), now = tabOf(area), link = t => `<a href="#${opens(t)}" ${t === now ? 'aria-current="page"' : ''}>${icon(tabIcon(t))}<span>${tabName(t)}</span></a>`;
-  const html = all.slice(0, 2).map(link).join('') + `<button type="button" id="plus" aria-label="Adicionar">${icon('plus')}</button>` + all.slice(2, 4).map(link).join('') + `<button type="button" id="more" class="${all.indexOf(now) > 3 ? 'cur' : ''}" aria-expanded="false" aria-controls="extra">${icon('mais')}<span>Mais</span></button><div id="extra">${all.slice(4).map(link).join('')}</div>`;
+  const html = all.slice(0, 4).map(link).join('') + `<button type="button" id="more" class="${all.indexOf(now) > 3 ? 'cur' : ''}" aria-expanded="false" aria-controls="extra">${icon('mais')}<span>Mais</span></button><div id="extra">${all.slice(4).map(link).join('')}</div>` + `<button type="button" id="plus" aria-label="Adicionar">${icon('plus')}</button>`;
   if ($('nav').dataset.h !== html) { $('nav').dataset.h = html; $('nav').innerHTML = html; }
 }
 /* Aba com duas áreas: dois botões no topo trocam a tela. Some dentro de uma lista, meta ou quadro aberto, que já tem o "Voltar" (css). */
