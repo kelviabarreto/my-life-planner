@@ -327,3 +327,6 @@ input.lt-on.lt-on.lt-on{padding-right:52px!important}
 /* Finanças no Início: por último, embaixo do calendário */
 .fhome{margin-top:30px}.home>div:first-child .ftiles{grid-template-columns:minmax(0,1fr);gap:0}.home>div:first-child .ftiles>*{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:10px 2px}
 @media(max-width:860px){.fhome{order:4;margin-top:6px}}
+
+.gshot{padding:0;border-radius:14px;overflow:hidden;width:100%;height:180px;background:var(--box)}.gshot img{display:block;width:100%;height:100%;object-fit:contain}.gshot.big{height:auto}.gshot.big img{height:auto}
+.gmiss{font-weight:600}.item .gmiss{display:block;color:var(--ink)}

@@ -2,6 +2,7 @@
 import { $, esc, icon, uid, toast, today, plus, monday, date, DAYS } from '../util.js';
 import * as store from '../store.js';
 import * as A from '../academia.js';
+import * as foto from '../foto-treino.js';
 import * as H from '../habitos.js';
 import * as descanso from '../descanso.js';
 import * as lembretes from '../lembretes.js';
@@ -43,7 +44,7 @@ function click(e) {
   const b = e.target.closest('[data-a]'); if (!b) return; held = 0; const [a, x, y] = b.dataset.a.split('|'), s = A.active(); if (document.activeElement?.tagName === 'INPUT') document.activeElement.blur();
   ({
     start: () => begin(x), wnew: () => fichaForm(), wedit: () => fichaForm(x), go: () => { location.hash = x; },
-    enew: () => exForm(null, v => A.setEx(cur, ex => { ex.push(v); })), paste: pasteForm, eedit: () => editEx(x),
+    enew: () => exForm(null, v => A.setEx(cur, ex => { ex.push(v); })), paste: () => pasteForm(), photo: photoForm, eedit: () => editEx(x),
     up: () => A.setEx(cur, ex => { const i = ex.findIndex(v => v.id === x); if (i > 0) ex.splice(i - 1, 0, ex.splice(i, 1)[0]); }),
     open: () => { open = open === x ? '' : x; refresh(); }, tick: () => tick(s, x, +y), all: () => tickAll(s, x),
     plus: () => A.change(s.id, ex => { const v = ex.find(k => k.id === x), l = v.sets.at(-1); v.sets.push({ kg: l?.kg ?? '', reps: l?.reps ?? v.reps, done: false }); }),
@@ -123,7 +124,7 @@ function fichas() {
 }
 function ficha() {
   const w = A.get(cur); if (!w) { location.hash = 'academia/fichas'; return; } const ex = w.ex || []; $('wname').textContent = w.t; $('winfo').textContent = [daysText(w), w.note].filter(Boolean).join(' · ');
-  html($('out'), `<section data-anc="exercicios"><h2>Exercícios</h2>${ex.map((e, i) => `<div class="item"><span class="hour gnum">${i + 1}</span><button type="button" class="open" data-a="eedit|${esc(e.id)}" data-k="e${esc(e.id)}"><span data-l="exercicio">${esc(e.t)}</span><small>${esc([A.planText(e), e.note].filter(Boolean).join(' · '))}</small></button><button type="button" class="sq" data-a="up|${esc(e.id)}" data-k="u${esc(e.id)}" aria-label="Subir ${esc(e.t)}" ${i ? '' : 'disabled'}>${icon('up')}</button></div>`).join('') || empty('Inclua um por um ou cole o treino inteiro de uma vez.')}<div class="row" style="margin-top:16px"><button type="button" class="main" data-a="enew">Incluir exercício</button><button type="button" data-a="paste">Colar treino em texto</button></div></section>`);
+  html($('out'), `<section data-anc="exercicios"><h2>Exercícios</h2>${ex.map((e, i) => `<div class="item"><span class="hour gnum">${i + 1}</span><button type="button" class="open" data-a="eedit|${esc(e.id)}" data-k="e${esc(e.id)}"><span data-l="exercicio">${esc(e.t)}</span><small>${esc([A.planText(e), e.note].filter(Boolean).join(' · '))}</small></button><button type="button" class="sq" data-a="up|${esc(e.id)}" data-k="u${esc(e.id)}" aria-label="Subir ${esc(e.t)}" ${i ? '' : 'disabled'}>${icon('up')}</button></div>`).join('') || empty('Inclua um por um, fotografe o treino ou cole o texto de uma vez.')}<div class="row" style="margin-top:16px"><button type="button" class="main" data-a="enew">Incluir exercício</button><button type="button" data-a="photo">Preencher por foto</button><button type="button" data-a="paste">Colar treino em texto</button></div></section>`);
 }
 function evolucao() {
   const n = today(), a = monday(n), m = n.slice(0, 7), names = A.known(), mon = A.sessionsIn(m + '-01', n), all = A.sessions(); if (!all.length) return html($('out'), empty('Termine o primeiro treino para ver sua evolução aqui.'));
@@ -167,12 +168,31 @@ function editEx(id) {
   exForm(e, v => A.setEx(me, ex => ex.map(x => x.id === id ? v : x)), { drop: () => { A.setEx(me, ex => ex.filter(x => x.id !== id)); toast('Exercício excluído.', () => A.saveFicha(me, { ex: old })); } });
 }
 function extra(s) { const w = s.w && A.get(s.w); exForm(null, (v, keep) => { A.addEx(s.id, v); if (keep) A.setEx(s.w, ex => { ex.push(v); }); open = v.id; refresh(); }, { ficha: w?.t }); }
-function pasteForm() {
-  const me = cur;
-  show(`<form class="edit" novalidate>${head('Colar treino em texto')}<p class="mute">Um exercício por linha, com séries e repetições. Carga e descanso são opcionais.</p><label>Treino<textarea data-l="treino-texto" name="x" rows="8" maxlength="6000" autofocus placeholder="Leg press 4x12 80kg descanso 90s&#10;Supino reto 3x10 20kg&#10;Esteira 20 min"></textarea></label><h3 id="pn"></h3><div id="pv"></div><p id="fmsg" role="alert"></p><div class="row between foot"><span></span><button class="main">Incluir na ficha</button></div></form>`, () => {
-    const f = form(), look = () => { const l = A.parse(f.x.value), lines = f.x.value.split('\n').filter(s => s.trim()).length; $('pn').textContent = f.x.value.trim() ? `Entendi ${many(l.length, 'exercício', 'exercícios')}${lines > l.length ? ` de ${many(lines, 'linha', 'linhas')}` : ''}` : ''; $('pv').innerHTML = l.map(e => `<div class="item"><span class="open"><span data-l="exercicio">${esc(e.t)}</span><small>${esc(A.planText(e))}</small></span></div>`).join(''); return l; };
-    f.x.oninput = look; f.onsubmit = e => { e.preventDefault(); const l = look(), old = A.get(me).ex || []; if (!l.length) return no('Não encontrei exercícios. Use uma linha para cada, como “Supino reto 3x12”.', f.x); A.saveFicha(me, { ex: [...old, ...l] }); close(); toast(`${many(l.length, 'exercício incluído', 'exercícios incluídos')}. Confira cada um.`, () => A.saveFicha(me, { ex: old })); };
+/* Janela do treino em texto. Com uma foto (shot = {url, lines, out}), o texto já vem preenchido para ela conferir antes de incluir. */
+function pasteForm(shot) {
+  const me = cur, gone = () => { if (shot) URL.revokeObjectURL(shot.url); };
+  show(`<form class="edit" novalidate>${head(shot ? 'Confira o treino' : 'Colar treino em texto')}<p class="mute">${shot ? 'Compare com a foto. Se algo saiu errado, corrija no texto, um exercício por linha.' : 'Um exercício por linha, com séries e repetições. Carga e descanso são opcionais.'}</p>${shot ? `<button type="button" class="gshot" id="gshot" aria-expanded="false" aria-label="Aumentar a foto"><img src="${shot.url}" alt="Foto do treino"></button>` : ''}<label>Treino<textarea data-l="treino-texto" name="x" rows="${shot ? Math.min(12, Math.max(4, shot.lines.length + 1)) : 8}" maxlength="6000" ${shot ? '' : 'autofocus'} placeholder="Leg press 4x12 80kg descanso 90s&#10;Supino reto 3x10 20kg&#10;Esteira 20 min">${shot ? esc(shot.lines.join('\n')) : ''}</textarea></label><p id="gw" class="gmiss" role="status" hidden></p><h3 id="pn"></h3><div id="pv"></div><div id="pout"></div><p id="fmsg" role="alert"></p><div class="row between foot">${shot ? '<button type="button" id="again">Outra foto</button>' : '<span></span>'}<button class="main">Incluir na ficha</button></div></form>`, () => {
+    const f = form(), left = shot ? shot.out.slice(0, 12) : [], look = () => { const all = A.readings(f.x.value), l = all.map(r => r.ex), lines = f.x.value.split('\n').filter(s => s.trim()).length; $('pn').textContent = f.x.value.trim() ? `Entendi ${many(l.length, 'exercício', 'exercícios')}${lines > l.length ? ` de ${many(lines, 'linha', 'linhas')}` : ''}` : ''; const odd = all.filter(r => r.guess || !r.ex.reps).length; $('gw').hidden = !odd; $('gw').textContent = `Confira embaixo ${many(odd, 'exercício', 'exercícios')} com séries ou repetições faltando.`; $('pv').innerHTML = all.map(({ ex: e, guess }) => `<div class="item"><span class="open"><span data-l="exercicio">${esc(e.t)}</span><small>${esc([A.planText(e), e.note].filter(Boolean).join(' · '))}</small>${guess || !e.reps ? `<small class="gmiss">${guess ? 'Não achei as séries, coloquei 3.' : ''}${e.reps ? '' : ' Faltam as repetições.'} Confira.</small>` : ''}</span></div>`).join(''); return l; };
+    const rest = () => { $('pout').innerHTML = left.length ? `<h3>Ficou de fora</h3><p class="mute">Não achei séries nestas linhas. Se for exercício, inclua com 3x12 e ajuste.</p>${left.map((t, i) => `<div class="item"><span class="open"><span>${esc(t)}</span></span><button type="button" data-add="${i}">Incluir</button></div>`).join('')}` : ''; };
+    if (shot) {
+      rest(); $('pout').onclick = e => { const i = e.target.dataset.add; if (i === undefined) return; f.x.value = [f.x.value.trimEnd(), left.splice(+i, 1)[0] + ' 3x12'].filter(Boolean).join('\n'); rest(); look(); };
+      $('gshot').onclick = () => { const on = $('gshot').classList.toggle('big'); $('gshot').setAttribute('aria-expanded', on); $('gshot').setAttribute('aria-label', on ? 'Diminuir a foto' : 'Aumentar a foto'); }; $('again').onclick = () => { gone(); photoForm(); }; look();
+    }
+    f.x.oninput = look; f.onsubmit = e => { e.preventDefault(); const l = look(), old = A.get(me)?.ex || []; if (!l.length) return no('Não encontrei exercícios. Use uma linha para cada, como “Supino reto 3x12”.', f.x); A.saveFicha(me, { ex: [...old, ...l] }); gone(); close(); toast(`${many(l.length, 'exercício incluído', 'exercícios incluídos')}. Confira cada um.`, () => A.saveFicha(me, { ex: old })); };
   });
+}
+function photoForm() {
+  const stage = (body, on) => show(`<div class="edit" id="gfoto">${head('Preencher por foto')}${body}</div>`, on), here = () => $('gfoto');
+  if (!native) return stage('<p>A leitura da foto funciona no aplicativo do celular e do tablet. A ficha preenchida lá aparece aqui sozinha.</p><p>Neste aparelho, use “Colar treino em texto”.</p>');
+  if (!foto.available()) return stage('<p>Este aplicativo ainda não lê fotos. Instale o aplicativo novo por cima, sem apagar este. Nada do que você já fez se perde.</p><p>Enquanto isso, use “Colar treino em texto”.</p>');
+  const pick = (id, cam, t) => `<label class="btn upl ${cam ? 'main' : ''}">${t}<input type="file" accept="image/*" ${cam ? 'capture="environment"' : ''} id="${id}" class="sr"></label>`;
+  const choose = (msg = '') => stage(`${msg ? `<p role="alert">${msg}</p>` : ''}<p>Pode ser a ficha impressa, um print ou o treino escrito à mão. Texto impresso e print costumam sair melhor.</p><p class="mute">Deixe o treino inteiro na foto, reto e com boa luz. A foto não sai do aparelho e não fica guardada.</p><div class="row">${pick('gcam', true, 'Tirar foto')}${pick('gpic', false, 'Escolher foto ou print')}</div>`, () => { for (const id of ['gcam', 'gpic']) $(id).onchange = e => { if (e.target.files[0]) run(e.target.files[0]); }; });
+  const run = async file => {
+    stage('<p role="status">Lendo o treino…</p>'); const me = here(); let r = null; try { r = await foto.read(file, A.allNames()); } catch { /* imagem que não abre ou falha na leitura */ }
+    if (here() !== me) return; if (!r) return choose('Não consegui abrir essa imagem. Tente outra.'); if (!r.lines.length && !r.out.length) return choose('Não encontrei texto nessa imagem. Tente uma foto mais de perto e com mais luz.');
+    pasteForm({ ...r, url: URL.createObjectURL(file) });
+  };
+  choose();
 }
 function finish(s) {
   const n = A.tally(s), min = A.spent(s), drop = () => { close(); A.remove(s.id); descanso.stop(); open = null; awake(); toast('Treino descartado.', () => A.remove(s.id, false)); };

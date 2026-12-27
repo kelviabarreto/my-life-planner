@@ -50,18 +50,25 @@ export const saveFicha = (id, p) => store.edit('workouts/' + id, p);
 export function setEx(id, fn) { const w = store.get('workouts/' + id); if (!w) return; const ex = structuredClone(w.ex || []); store.edit('workouts/' + id, { ex: fn(ex) || ex }); }
 export function copyFicha(id) { const w = store.get('workouts/' + id), n = uid(); store.edit('workouts/' + n, { t: (w.t + ' (cópia)').slice(0, 80), days: [], note: w.note || '', ex: structuredClone(w.ex || []).map(e => ({ ...e, id: uid() })), at: Date.now(), gone: false }); return n; }
 
-/* Texto colado: uma linha por exercício, como "Supino reto 3x12 20kg descanso 60s". Devolve só o que entendeu; o resto da ficha ela completa. */
-export function parse(text) {
-  return text.split('\n').map(s => s.trim()).filter(s => /\p{L}{3}/u.test(s)).slice(0, 40).map(line => {
-    let s = ' ' + line.replace(/^\s*(?:\d{1,2}\s*[).ºª-]|[-•*–])\s*/, '') + ' ', sets = 3, reps = '', kg = '', rest = 60; const cut = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
-    let m = cut(/(?:descanso|desc\.?|intervalo|int\.?)\s*(?:de|:)?\s*(\d+)\s*(min(?:utos?)?|m|s(?:eg(?:undos?)?)?|["'”’])?/i); if (m) rest = Math.min(900, +m[1] * (/^(m|['’]$)/i.test(m[2] || '') || (!m[2] && +m[1] < 10) ? 60 : 1));
-    m = cut(/(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?|kilos?)(?!\p{L})/iu); if (m) kg = num(m[1]) ?? '';
-    m = cut(/(\d{1,2})\s*(?:s[ée]ries?)?\s*(?:x|×|\*|de|com)\s*(\d+(?:\s*(?:a|-|–|\/|até)\s*\d+)*)\s*(min(?:utos?)?|seg(?:undos?)?|s)?(?!\p{L})(?:\s*(?:repeti[çc][õo]es|reps?\.?)(?!\p{L}))?/iu);
-    if (m) { sets = Math.min(20, Math.max(1, +m[1])); reps = m[2].replace(/\s*[-–]\s*/g, ' a ') + (m[3] ? /^m/i.test(m[3]) ? ' min' : ' s' : ''); }
-    else if ((m = cut(/(\d+)\s*(min(?:utos?)?|seg(?:undos?)?|s)(?!\p{L})/iu))) { sets = 1; reps = m[1] + (/^m/i.test(m[2]) ? ' min' : ' s'); rest = 0; }
-    const t = s.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s:;,.|–-]+|[\s:;,.|(–-]+$/g, '').slice(0, 80); return { id: uid(), t, sets, reps, kg, rest, note: '', found: !!m };
-  }).filter(e => e.t && (e.found || e.kg !== '')).map(({ found, ...e }) => e);
+/* Texto colado ou lido de uma foto: uma linha por exercício, como "Supino reto 3x12 20kg descanso 60s". Devolve só o que entendeu; o resto da ficha ela completa. */
+export function reading(line) { // uma linha: {ex, found: achou séries ou repetições?, guess: as 3 séries são só um palpite}
+  let s = ' ' + line.replace(/^\s*(?:\d{1,2}\s*[).ºª-]|[-•*–])\s*/, '') + ' ', sets = 3, reps = '', kg = '', rest = 60, note = '', guess = false; const cut = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
+  let m = cut(/(?<!\p{L})obs\.?\s*:\s*(.+)$/iu); if (m) note = m[1].trim().slice(0, 200);
+  const R = '(?:descanso|desc\\.?|intervalo|int\\.?|pausa)\\s*(?:de|:)?\\s*';
+  m = cut(RegExp(R + "(\\d{1,2})\\s*(?:min(?:utos?)?\\s*(?:e\\s*)?|m|:|['’])\\s*([0-5]\\d)(?!\\d)\\s*(?:s(?:eg(?:undos?)?)?(?!\\p{L})|[\"”]|'')?", 'iu')); if (m) rest = Math.min(900, +m[1] * 60 + +m[2]);
+  else { m = cut(RegExp(R + "(\\d+)\\s*(?:(?:a|-|–)\\s*\\d+\\s*)?(min(?:utos?)?|m|s(?:eg(?:undos?)?)?|[\"'”’])?", 'i')); if (m) rest = Math.min(900, +m[1] * (/^(m|['’]$)/i.test(m[2] || '') || (!m[2] && +m[1] < 10) ? 60 : 1)); }
+  m = cut(/(?:(?:carga|peso)\s*:?\s*)?(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?|kilos?)(?!\p{L})/iu) || cut(/(?:carga|peso)\s*:\s*(\d+(?:[.,]\d+)?)/i); if (m) kg = num(m[1]) ?? '';
+  const span = t => /^\d+(\s*[-–]\s*\d+){2,}$/.test(t) ? t.replace(/\s*[-–]\s*/g, '/') : t.replace(/\s*[-–]\s*/g, ' a '), count = v => Math.min(20, Math.max(1, +v));
+  m = cut(/(\d{1,2})\s*(?:s[ée]ries?)?\s*(?:x|×|\*|de|com)\s*(\d+(?:\s*(?:a|-|–|\/|até)\s*\d+)*)\s*(min(?:utos?)?|seg(?:undos?)?|s)?(?!\p{L})(?:\s*(?:repeti[çc][õo]es|reps?\.?)(?!\p{L}))?/iu)
+    || cut(/(\d{1,2})\s*s[ée]ries?\s*[,;:|•·–-]?\s*(\d+(?:\s*(?:a|-|–|\/|até)\s*\d+)*)()\s*(?:repeti[çc][õo]es|reps?\.?)(?!\p{L})/iu) || cut(/s[ée]ries?\s*:?\s*(\d{1,2})\s*[,;|•·–-]?\s*(?:repeti[çc][õo]es|reps?\.?)\s*:?\s*(\d+(?:\s*(?:a|-|–|\/|até)\s*\d+)*)()/iu);
+  if (m) { sets = count(m[1]); reps = span(m[2]) + (m[3] ? /^m/i.test(m[3]) ? ' min' : ' s' : ''); }
+  else if ((m = cut(/(\d{1,2})\s*(?:s[ée]ries?)?\s*(?:x|×|\*|de|com)?\s*(?:até\s+(?:a\s+)?)?(falha|m[áa]x(?:imo)?)(?!\p{L})/iu))) { sets = count(m[1]); reps = /^f/i.test(m[2]) ? 'até a falha' : 'máximo'; }
+  else if ((m = cut(/(\d+)\s*(min(?:utos?)?|seg(?:undos?)?|s)(?!\p{L})/iu))) { sets = 1; reps = m[1] + (/^m/i.test(m[2]) ? ' min' : ' s'); rest = 0; }
+  else { const a = cut(/(\d{1,2})\s*s[ée]ries?(?!\p{L})/iu) || cut(/s[ée]ries?\s*:\s*(\d{1,2})/iu), b = cut(/(\d+(?:\s*(?:a|-|–|\/|até)\s*\d+)*)\s*(?:repeti[çc][õo]es|reps?\.?)(?!\p{L})/iu) || cut(/(?:repeti[çc][õo]es|reps?\.?)\s*:\s*(\d+(?:\s*(?:a|-|–|\/|até)\s*\d+)*)/iu); if (a) sets = count(a[1]); else guess = !!b; if (b) reps = span(b[1]); m = a || b; }
+  const t = s.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s:;,.|–-]+|[\s:;,.|(–-]+$/g, '').slice(0, 80); return { ex: { id: uid(), t, sets, reps, kg, rest, note }, found: !!m, guess: guess || !m };
 }
+export const readings = text => text.split('\n').map(s => s.trim()).filter(s => /\p{L}{3}/u.test(s)).slice(0, 40).map(reading).filter(r => r.ex.t && (r.found || r.ex.kg !== ''));
+export const parse = text => readings(text).map(r => r.ex);
 
 /* treino em andamento */
 const fill = e => ({ id: e.id, t: e.t, reps: e.reps || '', rest: +e.rest || 0, note: e.note || '', sets: Array.from({ length: +e.sets || 1 }, (_, i) => ({ kg: e.kgs?.[i] ?? e.kgs?.at(-1) ?? e.kg ?? '', reps: e.reps || '', done: false })) });
