@@ -7,7 +7,7 @@ import { today, plus, uid } from './util.js';
 
 export const SAY = {
   falta: 'Falta o primeiro passo no Supabase: colar e rodar o texto do arquivo 03-bancos.sql.', chave: 'A Pluggy não aceitou as chaves. Copie de novo o Client ID e o Client Secret. Se o Secret se perdeu, gere outro em Acesso via API.', item: 'A Pluggy não encontrou este código. Confira se ele foi copiado inteiro e se a conexão aparece como “Disponível na API”.',
-  limite: 'A Pluggy pediu para esperar um pouco. Tente de novo em alguns minutos.', fora: 'A Pluggy não respondeu agora. O planner tenta de novo sozinho mais tarde.', internet: 'Sem internet. O planner tenta de novo quando ela voltar.', login: 'Seu login venceu. Saia e entre de novo em Conta.', sem: 'As chaves não estão mais guardadas. Ligue os bancos de novo.',
+  limite: 'A Pluggy pediu para esperar um pouco. Tente de novo em alguns minutos.', fora: 'A Pluggy não respondeu agora. O planner tenta de novo sozinho mais tarde.', internet: 'Sem internet. O planner tenta de novo quando ela voltar.', login: 'Seu login venceu. Saia e entre de novo em Ajustes, na tela Conta.', sem: 'As chaves não estão mais guardadas. Ligue os bancos de novo.',
 };
 export const say = e => SAY[e?.code] || 'Não consegui terminar agora. Nada foi perdido, tente de novo.';
 export const banks = () => store.list('banks').filter(b => !b.gone && b.name).sort((a, b) => (a.at0 || 0) - (b.at0 || 0));

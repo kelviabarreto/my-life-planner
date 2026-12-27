@@ -1,11 +1,11 @@
 /* Ponto de entrada: abre os dados, monta a navegação e troca de área.
-   Para criar uma área nova: um arquivo em js/areas com mount(el) e refresh(paths), route(resto) se tiver páginas internas, uma linha em AREAS e o nome em registry.js. */
+   Para criar uma área nova: um arquivo em js/areas com mount(el) e refresh(paths), route(resto) se tiver páginas internas, uma linha em AREAS e o nome em registry.js. As abas que juntam duas áreas também ficam em registry.js. */
 import { $, icon, MONTHS, today } from './util.js';
 import * as store from './store.js';
 import * as banco from './banco.js';
 import { APK, APK_LINK } from './config.js';
 import { native } from './platform.js';
-import { NAMES, order } from './registry.js';
+import { NAMES, tabs, tabOf, areasOf, tabName, tabIcon, opens, used } from './registry.js';
 import * as theme from './theme.js';
 import * as letras from './letras.js';
 import * as inicio from './areas/inicio.js';
@@ -37,9 +37,15 @@ let area = null, ready = false, deco = null, dpage = '';
 
 function nav() {
   // No computador aparecem todas; no tablet e no celular, quatro e o botão Mais.
-  const all = order(), link = a => `<a href="#${a}" ${a === area ? 'aria-current="page"' : ''}>${icon(a)}<span>${NAMES[a]}</span></a>`;
-  const html = all.slice(0, 4).map(link).join('') + `<button type="button" id="more" class="${all.indexOf(area) > 3 ? 'cur' : ''}" aria-expanded="false" aria-controls="extra">${icon('mais')}<span>Mais</span></button><div id="extra">${all.slice(4).map(link).join('')}</div>`;
+  const all = tabs(), now = tabOf(area), link = t => `<a href="#${opens(t)}" ${t === now ? 'aria-current="page"' : ''}>${icon(tabIcon(t))}<span>${tabName(t)}</span></a>`;
+  const html = all.slice(0, 4).map(link).join('') + `<button type="button" id="more" class="${all.indexOf(now) > 3 ? 'cur' : ''}" aria-expanded="false" aria-controls="extra">${icon('mais')}<span>Mais</span></button><div id="extra">${all.slice(4).map(link).join('')}</div>`;
   if ($('nav').dataset.h !== html) { $('nav').dataset.h = html; $('nav').innerHTML = html; }
+}
+/* Aba com duas áreas: dois botões no topo trocam a tela. Some dentro de uma lista, meta ou quadro aberto, que já tem o "Voltar" (css). */
+function pair() {
+  const l = areasOf(tabOf(area)), d = $('duo'), k = l.join(); d.hidden = l.length < 2; if (d.hidden) return;
+  if (d.dataset.k !== k) { d.dataset.k = k; d.setAttribute('aria-label', 'Telas de ' + tabName(tabOf(area))); d.innerHTML = l.map(a => `<a href="#${a}">${icon(a)}<span>${NAMES[a]}</span></a>`).join(''); }
+  [...d.children].forEach((e, i) => l[i] === area ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
 }
 /* Decorar nas áreas que não têm uma camada própria (Início, Calendário, folhas da caneta e quadros têm a sua). Uma decoração por área; cada lista, meta, matéria e dia do diário tem a sua (page() da área). Blocos com data-anc também seguram peças. */
 function adorn() {
@@ -50,13 +56,13 @@ function adorn() {
 document.addEventListener('click', e => { if (e.target.closest('[data-decorar]')) deco?.edit(true); });
 function show() {
   if (!ready) return;
-  const [h, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/'), a = h in AREAS ? h : order()[0]; menu(false); close();
-  if (a !== area) {
+  const [h, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/'), a = h in AREAS ? h : opens(tabs()[0]), moved = a !== area; menu(false); close();
+  if (moved) {
     AREAS[area]?.leave?.(); area = a;
     const v = document.createElement('div'); v.id = 'view'; $('view').replaceWith(v);
-    AREAS[a].mount(v);
+    AREAS[a].mount(v); used(a); pair();
   }
-  AREAS[a].route?.(h === a ? rest.join('/') : ''); adorn(); if (a !== 'tarefas') scrollTo(0, 0);
+  AREAS[a].route?.(h === a ? rest.join('/') : ''); adorn(); if (moved || a !== 'tarefas') scrollTo(0, 0);
   $('tabs').style.visibility = a === 'inicio' || a === 'calendario' ? '' : 'hidden'; nav();
   if (a === 'calendario') document.querySelectorAll('#tabs button').forEach((b, i) => b.setAttribute('aria-pressed', i === calendario.month())); else if (a === 'inicio') inicio.refresh();
 }
@@ -85,7 +91,7 @@ function askLogin(msg = '') {
 }
 $('leye').onclick = () => { const p = $('lpass'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; $('leye').textContent = on ? 'Esconder' : 'Mostrar'; };
 
-const NOTE = { setup: 'Falta configurar o banco: rode o arquivo 01-configurar.sql no Supabase. O que você escrever fica guardado neste aparelho até lá.', login: 'Seu login venceu. Saia e entre de novo em Conta. Nada do que você escreveu se perde.', unavailable: '' };
+const NOTE = { setup: 'Falta configurar o banco: rode o arquivo 01-configurar.sql no Supabase. O que você escrever fica guardado neste aparelho até lá.', login: 'Seu login venceu. Saia e entre de novo em Ajustes, na tela Conta. Nada do que você escreveu se perde.', unavailable: '' };
 async function start(u) {
   enter(false); theme.paintLast(); let notice = '';
   banco.setFault(e => { const t = e ? NOTE[e.code] ?? '' : ''; if (ready && t !== notice) { notice = t; $('notice').hidden = !t; $('notice').textContent = t; } if (!ready && e) { $('notice').hidden = false; $('notice').textContent = t || 'Sem internet. Na primeira vez neste aparelho, o planner precisa dela para buscar seus dados. Vou continuar tentando.'; } });

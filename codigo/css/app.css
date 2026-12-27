@@ -336,3 +336,9 @@ body{background-image:var(--art-fundo,none);background-size:420px 520px;backgrou
 [data-arte] #main{background:var(--art-jardim) 50% 100%/360px 90px repeat-x;padding-bottom:130px}
 @media(max-width:860px){.home .card{background-size:58px}}@media(max-width:560px){.home .card{background-image:none}}
 @media(max-width:700px){[data-arte] #app{display:flex;flex-direction:column}[data-arte] #main{flex:1 0 auto;background-position:50% calc(100% - 74px);padding-bottom:190px}}
+/* abas que juntam duas áreas: a troca fica em cima do título */
+#duo{display:flex;gap:4px;width:fit-content;max-width:100%;margin-bottom:22px;padding:4px;border-radius:16px;background:color-mix(in srgb,var(--soft) 50%,var(--bg))}
+#duo a{display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:600;line-height:1.2}#duo a .ic{width:20px;height:20px}
+#duo a[aria-current]{background:var(--box);color:var(--accent);box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 22%,transparent)}
+#main:has(.back) #duo,.decor-on #duo{display:none}
+@media(max-width:700px){#duo{width:100%;margin-bottom:18px}#duo a{flex:1 1 auto;padding-inline:8px}}

@@ -4,7 +4,7 @@ import * as store from '../store.js';
 import { PRESETS, COLORS, FONTS, prefs, setPrefs, current, isDark, contrast, loadFont } from '../theme.js';
 import { ART } from '../arte.js';
 import { heading } from '../ui.js';
-import { NAMES, order } from '../registry.js';
+import { tabs, tabName, tabIcon, toOrder } from '../registry.js';
 let root = null;
 const mine = () => store.list('themes').filter(t => !t.gone);
 const card = (id, t, on) => { const c = t.colors; return `<button type="button" class="theme" data-t="${esc(id)}" aria-pressed="${on}"><span style="background-color:${c.day};color:${contrast(c.day, '#ffffff') > contrast(c.day, '#24101a') ? '#fff' : '#24101a'}${ART[t.art] ? `;background-image:url('${ART[t.art].cartao}')` : ''}">27<em>${['bg', 'accent', 'soft', 'title'].map(k => `<i style="background:${c[k]}"></i>`).join('')}</em></span><b data-l="tema">${esc(t.name)}</b></button>`; };
@@ -19,7 +19,7 @@ export function mount(el) {
 <section><h2>Suas cores</h2><p class="mute">Mude qualquer cor do tema atual. Ao mudar um tema pronto, criamos uma cópia sua e o original continua igual.</p><div class="colors">${Object.entries(COLORS).map(([k, n]) => `<label><input type="color" id="c-${k}" data-c="${k}">${n}</label>`).join('')}</div><p class="warn" id="warn" role="status" hidden></p><div class="fields" id="own"><label>Nome do seu tema<input data-l="tema" id="tname" maxlength="40" autocomplete="off"></label><div class="row" style="align-self:end"><button type="button" id="dup">Salvar como outro tema</button><button type="button" class="quiet" id="rm">Excluir tema</button></div></div></section>
 <section><h2>Fontes</h2><div class="fields">${pick('ft', 'fTitle', 'title', 'Títulos')}${pick('fx', 'fText', 'text', 'Textos')}${pick('fh', 'fHand', 'hand', 'Detalhes manuscritos')}<label>Tamanho do texto<input type="range" id="size" min="14" max="22" step="1"></label></div><p class="mute" style="margin-top:12px">Quer outra letra em um lugar só, como as metas ou o diário? Toque no campo para escrever e depois no botão Aa.</p></section>
 <section><h2>Nome e frases</h2><div class="fields"><label>Como o planner chama você<input data-l="nome" id="name" maxlength="40" autocomplete="off"></label></div><label style="display:block;margin-top:16px;font-weight:600">Suas frases, uma por linha<textarea data-l="frases" id="phr" rows="4" maxlength="4000" placeholder="Escreva frases que animam você"></textarea></label></section>
-<section><h2>Ordem das áreas</h2><p class="mute">A primeira da lista abre quando você entra no planner.</p><div class="list" id="ord"></div></section>`;
+<section><h2>Ordem das abas</h2><p class="mute">A primeira da lista abre quando você entra no planner.</p><div class="list" id="ord"></div></section>`;
   $('mode').onclick = e => e.target.dataset.v && setPrefs({ mode: e.target.dataset.v });
   $('themes').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setPrefs({ [isDark(prefs()) ? 'dark' : 'light']: b.dataset.t }); };
   el.querySelector('.colors').oninput = e => color(e.target.dataset.c, e.target.value);
@@ -30,7 +30,7 @@ export function mount(el) {
   $('size').oninput = e => setPrefs({ size: +e.target.value });
   $('name').oninput = e => setPrefs({ name: e.target.value.trim() });
   $('phr').oninput = e => setPrefs({ phrases: e.target.value.split('\n').map(s => s.trim()).filter(Boolean), phrase: 0 });
-  $('ord').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const o = order(), i = o.indexOf(b.dataset.a), j = i + +b.dataset.n; if (o[j]) { [o[i], o[j]] = [o[j], o[i]]; setPrefs({ order: o }); $('ord').querySelector(`[data-a="${b.dataset.a}"][data-n="${b.dataset.n}"]:not(:disabled)`)?.focus(); } };
+  $('ord').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const o = tabs(), i = o.indexOf(b.dataset.a), j = i + +b.dataset.n; if (o[j]) { [o[i], o[j]] = [o[j], o[i]]; setPrefs({ order: toOrder(o) }); $('ord').querySelector(`[data-a="${b.dataset.a}"][data-n="${b.dataset.n}"]:not(:disabled)`)?.focus(); } };
   refresh();
 }
 function copy(from, colors, name) { const p = prefs(), id = uid(), dark = isDark(p); store.edit('themes/' + id, { name, dark, colors: { ...colors }, ...(from.art ? { art: from.art } : {}), at: Date.now() }); setPrefs({ [dark ? 'dark' : 'light']: id }); }
@@ -48,5 +48,5 @@ export function refresh() {
   $('warn').hidden = !bad.length; $('warn').textContent = 'Pode ficar difícil de ler: ' + bad.join('; ') + '. Tente cores mais diferentes entre si.';
   $('tname').parentElement.hidden = $('rm').hidden = !own; put('tname', c.name);
   put('ft', p.fTitle); put('fx', p.fText); put('fh', p.fHand); put('size', p.size); put('name', p.name || ''); put('phr', (p.phrases || []).join('\n'));
-  const o = order(); $('ord').innerHTML = o.map((a, i) => `<div>${icon(a)}<span>${NAMES[a]}</span><button type="button" data-a="${a}" data-n="-1" ${i ? '' : 'disabled'} aria-label="Subir ${NAMES[a]}">${icon('up')}</button><button type="button" data-a="${a}" data-n="1" ${i < o.length - 1 ? '' : 'disabled'} aria-label="Descer ${NAMES[a]}">${icon('down')}</button></div>`).join('');
+  const o = tabs(); $('ord').innerHTML = o.map((a, i) => `<div>${icon(tabIcon(a))}<span>${tabName(a)}</span><button type="button" data-a="${a}" data-n="-1" ${i ? '' : 'disabled'} aria-label="Subir ${tabName(a)}">${icon('up')}</button><button type="button" data-a="${a}" data-n="1" ${i < o.length - 1 ? '' : 'disabled'} aria-label="Descer ${tabName(a)}">${icon('down')}</button></div>`).join('');
 }
