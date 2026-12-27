@@ -48,7 +48,7 @@ const first = () => `<div class="hcard hnext"><h2>Comece com o que já combinamo
 
 function day() {
   const plan = H.dayPlan(at), e = H.easy(at), c = H.dayCount(at), any = plan.some(h => h.check !== false);
-  const rows = plan.map(h => h.check !== false ? habitRow(h, at) : `<div class="item fix"><span class="hour">${h.time || 'Livre'}</span><button type="button" class="open" data-habit="${esc(h.id)}" data-k="ho${esc(h.id)}"><span>${esc(h.t)}</span><small>${esc([h.dur && h.time ? 'até ' + H.endTime(h) : '', h.note].filter(Boolean).join(' · '))}</small></button></div>`).join('');
+  const rows = plan.map(h => h.check !== false ? habitRow(h, at) : `<div class="item fix"><span class="hour">${h.time || 'Livre'}</span><button type="button" class="open" data-habit="${esc(h.id)}" data-k="ho${esc(h.id)}"><span data-l="habito">${esc(h.t)}</span><small>${esc([h.dur && h.time ? 'até ' + H.endTime(h) : '', h.note].filter(Boolean).join(' · '))}</small></button></div>`).join('');
   return `<div class="hday"><div>${any ? `<div class="row between"><b>${c.goal ? `${c.done} de ${c.goal} feitos` : 'Dia livre, faça se quiser'}</b><label class="row"><input type="checkbox" id="easy" data-k="easy" ${e ? 'checked' : ''}>Dia difícil: só o mínimo</label></div>` : ''}${rows || '<p class="mute none">Nada planejado para este dia.</p>'}</div>${next()}</div>`;
 }
 function next() {
@@ -62,7 +62,7 @@ function next() {
   return start && !H.habits().some(x => H.active(x, at)) ? box('Sua rotina começa em', `${br(start)}, ${DAYS[date(start).getDay()]}`, 'Até lá, ajuste os horários com calma.', `<a class="btn" href="#habitos/hoje/${start}">Ver o primeiro dia</a>`) : box('Dia livre', 'Descansar também faz parte.');
 }
 
-const name = h => `<button type="button" class="open hname" data-habit="${esc(h.id)}" data-k="hn${esc(h.id)}"><span class="hic" style="--c:${H.colorOf(h)}">${icon(h.icon in H.ICONS ? h.icon : 'h_estrela')}</span><span>${esc(h.t)}</span></button>`;
+const name = h => `<button type="button" class="open hname" data-habit="${esc(h.id)}" data-k="hn${esc(h.id)}"><span class="hic" style="--c:${H.colorOf(h)}">${icon(h.icon in H.ICONS ? h.icon : 'h_estrela')}</span><span data-l="habito">${esc(h.t)}</span></button>`;
 const shown = (a, b) => H.habits().filter(h => H.stats(h, a, b).done || days(a, b).some(d => H.planned(h, d)));
 const days = (a, b) => { const o = []; for (let d = a; d <= b; d = plus(d, 1)) o.push(d); return o; };
 const cell = (h, d) => tick(h, d, `${H.planned(h, d) ? '' : 'off'} ${d === today() ? 'now' : ''}`);
@@ -90,7 +90,7 @@ function yearView() {
 <div class="hgrid">${l.map(h => { const s = H.stats(h, a, b), k = H.streak(h); return `<div class="hcard" style="--c:${H.colorOf(h)}">${name(h)}${bars(months((p, q) => H.stats(h, p, q)), h.t)}<p><b>${s.done} ${s.done === 1 ? 'vez' : 'vezes'}</b> · ${pctText(s)}</p>${k.best ? `<p class="mute">${H.streakText(h)}</p>` : ''}</div>`; }).join('')}</div>`;
 }
 function routine() {
-  const row = h => `<div class="item"><span class="hour">${h.time || 'Livre'}</span><button type="button" class="open" data-habit="${esc(h.id)}" data-k="ho${esc(h.id)}"><span>${esc(h.t)}</span><small>${esc([H.freqText(h), h.dur && H.len(h.dur), h.mini && 'mínimo: ' + h.mini].filter(Boolean).join(' · '))}</small>${h.chFrom ? `<small>A partir de ${br(h.chFrom)}: ${[h.chTime && 'às ' + h.chTime, h.chDur && H.len(h.chDur)].filter(Boolean).join(', ')}</small>` : ''}${h.from > today() || h.to ? `<small>${[h.from > today() && 'Começa em ' + br(h.from), h.to && 'Vai até ' + br(h.to)].filter(Boolean).join(' · ')}</small>` : ''}</button>${H.isPaused(h) ? `<button type="button" data-a="resume|${esc(h.id)}">Retomar</button>` : ''}</div>`;
+  const row = h => `<div class="item"><span class="hour">${h.time || 'Livre'}</span><button type="button" class="open" data-habit="${esc(h.id)}" data-k="ho${esc(h.id)}"><span data-l="habito">${esc(h.t)}</span><small>${esc([H.freqText(h), h.dur && H.len(h.dur), h.mini && 'mínimo: ' + h.mini].filter(Boolean).join(' · '))}</small>${h.chFrom ? `<small>A partir de ${br(h.chFrom)}: ${[h.chTime && 'às ' + h.chTime, h.chDur && H.len(h.chDur)].filter(Boolean).join(', ')}</small>` : ''}${h.from > today() || h.to ? `<small>${[h.from > today() && 'Começa em ' + br(h.from), h.to && 'Vai até ' + br(h.to)].filter(Boolean).join(' · ')}</small>` : ''}</button>${H.isPaused(h) ? `<button type="button" data-a="resume|${esc(h.id)}">Retomar</button>` : ''}</div>`;
   const all = H.all(), run = all.filter(h => !H.isPaused(h)), stop = all.filter(H.isPaused), block = (t, l) => l.length ? `<section><h2>${t}</h2>${l.map(row).join('')}</section>` : '';
   return `<p class="mute" style="margin-top:18px">Toque em um item para mudar nome, dias, horário, lembrete ou a versão mínima.</p>${block('Hábitos', run.filter(h => h.check !== false))}${block('Horários fixos', run.filter(h => h.check === false))}${block('Pausados', stop)}${H.toSuggest().length ? '<section><button type="button" data-habit-start>Ver mais sugestões</button></section>' : ''}<section class="mute"><h3>Como a sequência funciona</h3><p style="max-width:62ch">A versão mínima vale igual. Dias fora do plano, pausas e uma falta sozinha não zeram a sequência. Ela só recomeça depois de duas faltas seguidas, e a sua melhor marca fica guardada.</p></section>`;
 }

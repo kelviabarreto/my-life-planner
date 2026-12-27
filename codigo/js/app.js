@@ -7,6 +7,7 @@ import { APK, APK_LINK } from './config.js';
 import { native } from './platform.js';
 import { NAMES, order } from './registry.js';
 import * as theme from './theme.js';
+import * as letras from './letras.js';
 import * as inicio from './areas/inicio.js';
 import * as calendario from './areas/calendario.js';
 import * as habitos from './areas/habitos.js';
@@ -90,9 +91,9 @@ async function start(u) {
   banco.setFault(e => { const t = e ? NOTE[e.code] ?? '' : ''; if (ready && t !== notice) { notice = t; $('notice').hidden = !t; $('notice').textContent = t; } if (!ready && e) { $('notice').hidden = false; $('notice').textContent = t || 'Sem internet. Na primeira vez neste aparelho, o planner precisa dela para buscar seus dados. Vou continuar tentando.'; } });
   await store.open(u.id, s => { $('status').textContent = TEXT[s]; }); fotos.begin(u.id);
   await Promise.all([store.follow('config', 'config'), store.follow('themes', 'themes'), inicio.follow(), ...['weeks', 'months', 'years', 'events', 'tasks', 'lists', 'items', 'pages', 'habits', 'marks', 'decor', 'boards', 'folders', 'goals', 'subjects', 'topics', 'sessions', 'health', 'cares', 'workouts', 'gyms', 'moves', 'bills', 'cards', 'accounts', 'saves', 'budgets', 'fcats', 'banks', 'baccs', 'btx', 'brules'].map(c => store.follow(c, c))]);
-  $('notice').hidden = true; ready = true; theme.paint(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin(); bancos.begin();
+  $('notice').hidden = true; ready = true; theme.paint(); letras.paint(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin(); bancos.begin();
   store.onChange(paths => {
-    if (paths.some(p => /^(config|themes)\//.test(p))) { theme.paint(); nav(); }
+    if (paths.some(p => /^(config|themes)\//.test(p))) { theme.paint(); letras.paint(); nav(); }
     AREAS[area].refresh?.(paths); deco?.sync();
   });
 }

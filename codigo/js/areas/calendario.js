@@ -27,7 +27,7 @@ function step(n) {
   const y = +at.slice(0, 4), m = +at.slice(5, 7) - 1; go(view, iso(view === 'mes' ? new Date(y, m + n, 1, 12) : new Date(y + n, 0, 1, 12)));
 }
 const title = () => { const d = date(at); if (view === 'dia') return `${cap(DAYS[d.getDay()])}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`; if (view === 'mes') return `${cap(MONTHS[d.getMonth()])} de ${d.getFullYear()}`; if (view === 'ano') return String(d.getFullYear()); const a = monday(at), b = plus(a, 6), x = date(a), y = date(b); return x.getMonth() === y.getMonth() ? `${x.getDate()} a ${y.getDate()} de ${MONTHS[y.getMonth()]}` : `${x.getDate()} de ${MONTHS[x.getMonth()]} a ${y.getDate()} de ${MONTHS[y.getMonth()]}`; };
-const area = (doc, f, label, ph, d) => `<section><h2><label for="f-${f}">${label}</label></h2><textarea id="f-${f}" class="paper" maxlength="20000" data-doc="${doc}" data-f="${f}" ${d ? `data-date="${d}"` : ''} placeholder="${ph}"></textarea></section>`;
+const area = (doc, f, label, ph, d) => `<section><h2><label for="f-${f}">${label}</label></h2><textarea data-l="${f === 'note' ? 'nota-dia' : 'pagina-' + f}" id="f-${f}" class="paper" maxlength="20000" data-doc="${doc}" data-f="${f}" ${d ? `data-date="${d}"` : ''} placeholder="${ph}"></textarea></section>`;
 const block = (id, t, add = '') => `<section><div class="row between"><h2>${t}</h2>${add}</div><div id="${id}"></div></section>`;
 const ALL = '<a href="#metas">Ver minhas metas</a>';
 const plusEvent = (d, kind = '') => `<button type="button" class="quiet" data-new="event" data-d="${d}" ${kind ? `data-kind="${kind}"` : ''}>Adicionar</button>`, plusTask = (d, w) => `<button type="button" class="quiet" data-new="task" data-d="${d}" data-when="${w}">Adicionar</button>`;
@@ -59,7 +59,7 @@ function build() {
   refresh();
 }
 export function leave() { deco?.destroy(); deco = null; root = null; }
-const chips = d => [D.holiday(d) && `<span class="chip hol">${esc(D.holiday(d).replace(/ \(.*/, ''))}</span>`, ...D.eventsOn(d).map(e => `<button type="button" class="chip" data-event="${esc(e.id)}" data-d="${d}" data-k="${esc(e.id)}${d}">${e.time ? `<b>${e.time}</b> ` : ''}${esc(e.t)}</button>`), ...D.tasksOn(d).map(t => `<button type="button" class="chip task ${D.isDone(t, d) ? 'done' : ''}" data-task="${esc(t.id)}" data-d="${d}" data-k="${esc(t.id)}${d}">${esc(t.t)}</button>`), ...M.dueOn(d).map(x => `<a class="chip due" href="#metas/${esc(x.id)}" data-k="g${esc(x.id)}${d}">Prazo: ${esc(x.t)}</a>`), ...F.dueOn(d).map(l => `<button type="button" class="chip due ${l.paid ? 'done' : ''}" data-fin="${esc(F.ref(l))}" data-k="f${esc(F.ref(l))}">${l.src === 'inv' ? '' : 'Conta: '}${esc(l.t)}</button>`)].filter(Boolean);
+const chips = d => [D.holiday(d) && `<span class="chip hol">${esc(D.holiday(d).replace(/ \(.*/, ''))}</span>`, ...D.eventsOn(d).map(e => `<button type="button" class="chip" data-l="compromisso" data-event="${esc(e.id)}" data-d="${d}" data-k="${esc(e.id)}${d}">${e.time ? `<b>${e.time}</b> ` : ''}${esc(e.t)}</button>`), ...D.tasksOn(d).map(t => `<button type="button" data-l="tarefa" class="chip task ${D.isDone(t, d) ? 'done' : ''}" data-task="${esc(t.id)}" data-d="${d}" data-k="${esc(t.id)}${d}">${esc(t.t)}</button>`), ...M.dueOn(d).map(x => `<a data-l="meta" class="chip due" href="#metas/${esc(x.id)}" data-k="g${esc(x.id)}${d}">Prazo: ${esc(x.t)}</a>`), ...F.dueOn(d).map(l => `<button type="button" class="chip due ${l.paid ? 'done' : ''}" data-fin="${esc(F.ref(l))}" data-k="f${esc(F.ref(l))}">${l.src === 'inv' ? '' : 'Conta: '}${esc(l.t)}</button>`)].filter(Boolean);
 const tasksHtml = (list, none, d) => list.length ? list.map(t => taskRow(t, d)).join('') : empty(none);
 
 export function refresh() {
@@ -72,7 +72,7 @@ export function refresh() {
   }
   if (view === 'semana') {
     const w = monday(at);
-    html($('w7'), S.map((s, i) => { const d = plus(w, i), p = store.get('days/' + d)?.top?.find(x => x.t?.trim() && !x.done); return `<div class="wday ${d === now ? 'today' : ''}"><a href="#calendario/dia/${d}" data-k="${d}"><span>${s}</span><b>${date(d).getDate()}</b></a>${p ? `<p class="hand">${esc(p.t)}</p>` : ''}${chips(d).join('')}<button type="button" class="quiet add" data-new="event" data-d="${d}" aria-label="Adicionar em ${DAYS[date(d).getDay()]}">${icon('plus')}</button></div>`; }).join(''));
+    html($('w7'), S.map((s, i) => { const d = plus(w, i), p = store.get('days/' + d)?.top?.find(x => x.t?.trim() && !x.done); return `<div class="wday ${d === now ? 'today' : ''}"><a href="#calendario/dia/${d}" data-k="${d}"><span>${s}</span><b>${date(d).getDate()}</b></a>${p ? `<p data-l="prioridade" class="hand">${esc(p.t)}</p>` : ''}${chips(d).join('')}<button type="button" class="quiet add" data-new="event" data-d="${d}" aria-label="Adicionar em ${DAYS[date(d).getDay()]}">${icon('plus')}</button></div>`; }).join(''));
     html($('tk'), tasksHtml(D.tasksIn('semana', w), 'Nenhuma tarefa para a semana.'));
   }
   if (view === 'mes') {

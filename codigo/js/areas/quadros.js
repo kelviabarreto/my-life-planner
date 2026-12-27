@@ -41,7 +41,7 @@ function paintBoard(b) {
 function list() {
   if (!$('bl')) return; clear(); const all = boards(), cs = CATS.filter(c => all.some(b => b.cat === c)); if (!cs.includes(cat)) cat = '';
   $('bc').hidden = cs.length < 2; $('bc').innerHTML = [['', 'Todos'], ...cs.map(c => [c, c])].map(([k, n]) => `<button type="button" data-c="${k}" aria-pressed="${k === cat}">${n}</button>`).join('');
-  const l = all.filter(b => !cat || b.cat === cat); $('bl').innerHTML = l.map(b => `<a class="bcard" href="#quadros/${esc(b.id)}"><div class="board" data-id="${esc(b.id)}" style="${back(b.bg, 14)};aspect-ratio:${fmt(b)[1]}/${fmt(b)[2]}"></div><b>${esc(b.name || 'Sem nome')}</b><small>${esc([b.cat, b.year].filter(Boolean).join(', '))}</small></a>`).join('') || empty('Nenhum quadro ainda.');
+  const l = all.filter(b => !cat || b.cat === cat); $('bl').innerHTML = l.map(b => `<a class="bcard" href="#quadros/${esc(b.id)}"><div class="board" data-id="${esc(b.id)}" style="${back(b.bg, 14)};aspect-ratio:${fmt(b)[1]}/${fmt(b)[2]}"></div><b data-l="quadro">${esc(b.name || 'Sem nome')}</b><small>${esc([b.cat, b.year].filter(Boolean).join(', '))}</small></a>`).join('') || empty('Nenhum quadro ainda.');
   decos = l.map(b => mural($('bl').querySelector(`[data-id="${b.id}"]`), { page: 'quadros/' + b.id, size: fmt(b).slice(1) }));
 }
 let sig = '';
@@ -55,7 +55,7 @@ export function refresh(paths = []) {
 function create(v) { const id = uid(); store.edit('boards/' + id, { ...v, at: Date.now() }); wantEdit = true; location.hash = 'quadros/' + id; }
 function form(id) {
   const b = id ? store.get('boards/' + id) : { cat: CATS[0], year: '', fmt: innerWidth > innerHeight ? 'deitado' : 'pe', bg: 'rosa' };
-  show(`<form class="edit" novalidate>${head(id ? 'Nome e fundo' : 'Novo quadro')}<label>Nome<input name="name" maxlength="60" autocomplete="off" value="${esc(b.name)}" placeholder="Ex.: Minha viagem" ${id ? '' : 'autofocus'}></label>
+  show(`<form class="edit" novalidate>${head(id ? 'Nome e fundo' : 'Novo quadro')}<label>Nome<input data-l="quadro" name="name" maxlength="60" autocomplete="off" value="${esc(b.name)}" placeholder="Ex.: Minha viagem" ${id ? '' : 'autofocus'}></label>
 <div class="two"><label>Categoria<select name="cat">${opts(Object.fromEntries(CATS.map(c => [c, c])), b.cat)}</select></label><label>Ano (opcional)<input name="year" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(b.year)}"></label></div>
 ${id ? '' : `<label>Formato<select name="fmt">${opts(Object.fromEntries(Object.entries(FMT).map(([k, f]) => [k, f[0]])), b.fmt)}</select></label>`}
 <fieldset class="bgs"><legend>Fundo</legend>${Object.entries(BG).map(([k, [n]]) => `<label><input type="radio" name="bg" value="${k}" aria-label="${n}" ${k === b.bg ? 'checked' : ''}><span style="${back(k, 20)}"></span></label>`).join('')}</fieldset>

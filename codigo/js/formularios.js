@@ -40,12 +40,12 @@ function removal(path, name, d) {
 export function eventForm(id, d = today(), preset = {}) {
   const e = id ? store.get('events/' + id) : { date: d, kind: 'compromisso', ...preset }; if (!e) return;
   show(`<form class="edit" novalidate>${head(id ? 'Editar compromisso' : 'Novo compromisso', !!e.fav)}
-<label>O que é<input name="t" maxlength="140" autocomplete="off" value="${esc(e.t)}" ${id ? '' : 'autofocus'}></label>
+<label>O que é<input data-l="compromisso" name="t" maxlength="140" autocomplete="off" value="${esc(e.t)}" ${id ? '' : 'autofocus'}></label>
 <div class="two"><label>Tipo<select name="kind">${opts(D.KINDS, e.kind)}</select></label><label>Data<input type="date" name="date" value="${e.date}"></label>
 <label>Começa às<input type="time" name="time" value="${e.time || ''}"></label><label data-show="fim">Termina às<input type="time" name="until_t" value="${e.until_t || ''}"></label>
 <label data-show="norep">Último dia, se durar mais de um<input type="date" name="end" value="${e.end || ''}"></label><label>Repetição<select name="repeat">${opts(D.REPEAT, e.repeat)}</select></label>
 <label data-show="rep">Repetir até (opcional)<input type="date" name="until" value="${e.until || ''}"></label><label>Lembrete<select name="remind">${opts(D.REMIND, e.remind)}</select></label></div>${days(e.days)}
-<label>Lugar<input name="place" maxlength="140" autocomplete="off" value="${esc(e.place)}"></label><label>Anotações<textarea name="note" rows="3" maxlength="4000">${esc(e.note)}</textarea></label>${foot(id, e.repeat, d)}</form>`, () => {
+<label>Lugar<input data-l="compromisso-lugar" name="place" maxlength="140" autocomplete="off" value="${esc(e.place)}"></label><label>Anotações<textarea data-l="compromisso-nota" name="note" rows="3" maxlength="4000">${esc(e.note)}</textarea></label>${foot(id, e.repeat, d)}</form>`, () => {
     const f = dlg.querySelector('form'); live(f);
     // Compromisso novo com horário já sugere um lembrete, visível no campo e fácil de trocar.
     let touched = !!id; f.remind.addEventListener('change', () => { touched = true; }); f.time.addEventListener('input', () => { if (!touched) f.remind.value = f.time.value ? '30' : ''; });
@@ -65,15 +65,15 @@ export function taskForm(id, d, preset = {}) {
   const t = id ? store.get('tasks/' + id) : { when: 'dia', date: d || today(), status: 'pendente', ...preset }; if (!t) return; d ||= t.date || today();
   const subs = D.subs(t, d), goals = M.all().filter(g => g.status !== 'feita' || g.id === t.goal);
   show(`<form class="edit" novalidate>${head(id ? 'Editar tarefa' : 'Nova tarefa', !!t.fav)}
-<label>Tarefa<input name="t" maxlength="200" autocomplete="off" value="${esc(t.t)}" ${id ? '' : 'autofocus'}></label>
+<label>Tarefa<input data-l="tarefa" name="t" maxlength="200" autocomplete="off" value="${esc(t.t)}" ${id ? '' : 'autofocus'}></label>
 <div class="two"><label>Quando<select name="when">${opts(D.WHEN, t.when)}</select></label><label data-show="data">Data ou prazo<input type="date" name="date" value="${t.date || today()}"></label>
 <label data-show="dia">Horário<input type="time" name="time" value="${t.time || ''}"></label><label data-show="dia">Repetição<select name="repeat">${opts(D.REPEAT, t.repeat)}</select></label>
 <label data-show="rep">Repetir até (opcional)<input type="date" name="until" value="${t.until || ''}"></label><label data-show="dia">Lembrete<select name="remind">${opts(D.REMIND, t.remind)}</select></label>
 <label>Prioridade<select name="pri">${opts({ ...D.PRI }, t.pri || 0)}</select></label><label>Situação<select name="status">${opts(D.STATUS, t.repeat ? (D.isDone(t, d) ? 'feita' : t.status) : t.status)}</select></label>
-<label>Categoria<input name="cat" maxlength="40" autocomplete="off" list="cats" value="${esc(t.cat)}"></label>${goals.length ? `<label>Meta ou projeto<select name="goal">${opts({ '': 'Nenhum', ...Object.fromEntries(goals.map(g => [g.id, esc(g.t)])) }, t.goal)}</select></label>` : ''}</div><datalist id="cats">${D.cats().map(c => `<option value="${esc(c)}">`).join('')}</datalist>${days(t.days)}
+<label>Categoria<input data-l="tarefa-categoria" name="cat" maxlength="40" autocomplete="off" list="cats" value="${esc(t.cat)}"></label>${goals.length ? `<label>Meta ou projeto<select name="goal">${opts({ '': 'Nenhum', ...Object.fromEntries(goals.map(g => [g.id, esc(g.t)])) }, t.goal)}</select></label>` : ''}</div><datalist id="cats">${D.cats().map(c => `<option value="${esc(c)}">`).join('')}</datalist>${days(t.days)}
 <div><b>Etapas</b><div id="subs"></div><button type="button" class="quiet" id="addsub">Adicionar etapa</button></div>
-<label>Anotações<textarea name="note" rows="3" maxlength="4000">${esc(t.note)}</textarea></label>${foot(id, t.when === 'dia' && t.repeat, d)}</form>`, () => {
-    const f = dlg.querySelector('form'), box = $('subs'), add = s => { box.insertAdjacentHTML('beforeend', `<div class="sub"><input type="checkbox" aria-label="Etapa feita" ${s.done ? 'checked' : ''}><input type="text" maxlength="200" value="${esc(s.t)}" aria-label="Etapa" autocomplete="off"></div>`); return box.lastChild.lastChild; };
+<label>Anotações<textarea data-l="tarefa-nota" name="note" rows="3" maxlength="4000">${esc(t.note)}</textarea></label>${foot(id, t.when === 'dia' && t.repeat, d)}</form>`, () => {
+    const f = dlg.querySelector('form'), box = $('subs'), add = s => { box.insertAdjacentHTML('beforeend', `<div class="sub"><input type="checkbox" aria-label="Etapa feita" ${s.done ? 'checked' : ''}><input data-l="tarefa-etapa" type="text" maxlength="200" value="${esc(s.t)}" aria-label="Etapa" autocomplete="off"></div>`); return box.lastChild.lastChild; };
     subs.forEach(add); $('addsub').onclick = () => add({ t: '' }).focus(); live(f);
     box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add({ t: '' }).focus(); } };
     f.onsubmit = x => {
@@ -94,7 +94,7 @@ export function taskForm(id, d, preset = {}) {
 export function addMenu(d = today()) {
   const L = D.lists();
   show(`<div class="edit">${head('Adicionar')}<p class="mute">${near(d)}</p><div class="pick"><button type="button" data-n="money" autofocus>${icon('financas')}<span>Gasto ou entrada<small>Anotar em segundos</small></span></button><button type="button" data-n="event">${icon('calendario')}<span>Compromisso<small>Consulta, aniversário, viagem</small></span></button><button type="button" data-n="task">${icon('tarefas')}<span>Tarefa<small>Algo para fazer</small></span></button><button type="button" data-n="habit">${icon('habitos')}<span>Hábito<small>Algo para repetir e virar rotina</small></span></button><button type="button" data-n="goal">${icon('metas')}<span>Meta ou projeto<small>Algo para alcançar em etapas</small></span></button><button type="button" data-n="gym">${icon('academia')}<span>Treino<small>Abrir a ficha e contar o descanso</small></span></button><button type="button" data-n="note">${icon('caneta')}<span>Anotação do dia<small>Abre a página do dia</small></span></button><button type="button" data-n="diary">${icon('diario')}<span>Diário<small>Escrever sobre o dia</small></span></button></div>
-<form id="ai"><label>Item de lista<input name="t" maxlength="200" autocomplete="off" placeholder="Ex.: leite"></label><div class="row"><select name="l" aria-label="Lista">${L.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select><button>Incluir</button></div><p id="fmsg" role="status"></p></form></div>`, () => {
+<form id="ai"><label>Item de lista<input data-l="item" name="t" maxlength="200" autocomplete="off" placeholder="Ex.: leite"></label><div class="row"><select name="l" aria-label="Lista">${L.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select><button>Incluir</button></div><p id="fmsg" role="status"></p></form></div>`, () => {
     dlg.querySelector('.pick').onclick = e => { const n = e.target.closest('[data-n]')?.dataset.n; if (n === 'money') moveForm(null, { date: d > today() ? today() : d }); if (n === 'event') eventForm(null, d); if (n === 'task') taskForm(null, d); if (n === 'habit') habitForm(); if (n === 'goal') goalForm(); if (n === 'diary') { close(); location.hash = 'diario/' + (d > today() ? today() : d); } if (n === 'gym') { close(); location.hash = 'academia/hoje'; } if (n === 'note') { close(); location.hash = 'calendario/dia/' + d; } };
     $('ai').onsubmit = e => { e.preventDefault(); const f = e.target, t = f.t.value.trim(); if (!t) return f.t.focus(); D.addItem(f.l.value, t); $('fmsg').textContent = `“${t}” entrou em ${f.l.selectedOptions[0].text}.`; f.t.value = ''; f.t.focus(); };
   });

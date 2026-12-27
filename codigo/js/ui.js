@@ -15,16 +15,16 @@ const ck = (on, label, attrs = '') => `<button type="button" class="ck" aria-pre
 
 export function taskRow(t, d) {
   const done = D.isDone(t, d), s = D.subs(t, d), meta = [t.pri ? `<b>${D.PRI[t.pri]}</b>` : '', !done && t.status === 'andamento' ? 'Em andamento' : '', t.time || '', t.when === 'dia' && t.date && !t.repeat && t.date < today() && !done ? 'era para ' + br(t.date) : '', esc(t.cat || ''), t.goal ? esc((g => g && !g.gone && location.hash !== '#metas/' + t.goal ? g.t : '')(store.get('goals/' + t.goal))) : '', s.length ? `${s.filter(x => x.done).length} de ${s.length} etapas` : '', t.repeat ? D.REPEAT[t.repeat].toLowerCase() : ''].filter(Boolean).join(' · ');
-  return `<div class="item ${done ? 'done' : ''}">${ck(done, 'Concluir ' + t.t, `data-task-ck="${esc(t.id)}" data-d="${d || ''}" data-k="c${esc(t.id)}"`)}<button type="button" class="open" data-task="${esc(t.id)}" data-d="${d || ''}" data-k="t${esc(t.id)}"><span>${esc(t.t)}</span>${meta ? `<small>${meta}</small>` : ''}</button></div>`;
+  return `<div class="item ${done ? 'done' : ''}">${ck(done, 'Concluir ' + t.t, `data-task-ck="${esc(t.id)}" data-d="${d || ''}" data-k="c${esc(t.id)}"`)}<button type="button" class="open" data-task="${esc(t.id)}" data-d="${d || ''}" data-k="t${esc(t.id)}"><span data-l="tarefa">${esc(t.t)}</span>${meta ? `<small>${meta}</small>` : ''}</button></div>`;
 }
-export const eventRow = (e, d, full) => `<div class="item"><span class="hour">${full ? esc(full) : e.time || 'Dia todo'}</span><button type="button" class="open" data-event="${esc(e.id)}" data-d="${d}" data-k="e${esc(e.id)}${d}"><span>${esc(e.t)}</span><small>${[D.KINDS[e.kind] || '', e.time && e.until_t ? 'até ' + e.until_t : '', esc(e.place || '')].filter(Boolean).join(' · ')}</small></button></div>`;
+export const eventRow = (e, d, full) => `<div class="item"><span class="hour">${full ? esc(full) : e.time || 'Dia todo'}</span><button type="button" class="open" data-event="${esc(e.id)}" data-d="${d}" data-k="e${esc(e.id)}${d}"><span data-l="compromisso">${esc(e.t)}</span><small>${[D.KINDS[e.kind] || '', e.time && e.until_t ? 'até ' + e.until_t : '', esc(e.place || '')].filter(Boolean).join(' · ')}</small></button></div>`;
 export const holidayRow = (n, when) => `<div class="item"><span class="hour">${when || 'Feriado'}</span><span class="open"><span>${esc(n)}</span></span></div>`;
 // Botão discreto ao lado do título; quem abre a decoração é js/app.js.
 export const heading = t => `<div class="row hhead"><h1>${t}</h1>${decBtn}</div>`;
 export const seg = (id, label, o, v, cls = '') => `<div class="seg ${cls}" id="${id}" role="group" aria-label="${label}">${Object.entries(o).map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${n}</button>`).join('')}</div>`;
 export const meter = (pct, label = '') => `<div class="prog" ${label ? `role="img" aria-label="${esc(label)}"` : ''}><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></div>`;
 /* Prazo de meta ou de etapa, na lista de um dia (x vem de metas.dueOn). */
-export const dueRow = (x, when = 'Prazo') => `<div class="item"><span class="hour">${when}</span><a class="open" href="#metas/${esc(x.id)}" data-k="g${esc(x.id + x.t)}"><span>${esc(x.t)}</span><small>${esc(x.sub)}</small></a></div>`;
+export const dueRow = (x, when = 'Prazo') => `<div class="item"><span class="hour">${when}</span><a class="open" href="#metas/${esc(x.id)}" data-k="g${esc(x.id + x.t)}"><span data-l="meta">${esc(x.t)}</span><small>${esc(x.sub)}</small></a></div>`;
 /* Barras de uma medida só: list = [{name, short, v, text}]. A maior ocupa a altura toda. */
 export function bars(list, label) { const top = Math.max(...list.map(x => x.v), 1); return `<div class="hbars" role="img" aria-label="${esc(label + ': ' + (list.filter(x => x.v).map(x => `${x.name} ${x.text}`).join(', ') || 'nada registrado'))}">${list.map(x => `<div title="${esc(x.name)}${x.v ? ': ' + esc(x.text) : ''}"><u><b>${x.v ? esc(x.tip ?? x.text) : ''}</b><i style="height:${x.v / top * 100}%"></i></u><small>${esc(x.short)}</small></div>`).join('')}</div>`; }
 export const MOODS = [['Muito mal', 'M8 17q4-5 8 0'], ['Mal', 'M8 16.500q4-3 8 0'], ['Normal', 'M8 15.500h8'], ['Bem', 'M8 14.500q4 3 8 0'], ['Muito bem', 'M7.500 14q4.500 6 9 0']];
@@ -35,8 +35,8 @@ export const empty = t => `<p class="mute none">${t}</p>`;
 
 /* Linhas de texto com marcação, salvas em um campo do tipo lista. Sempre há uma linha em branco no fim (ou um número fixo). */
 export function lines(el, o) {
-  el.classList.add('lines');
-  const row = (x, i) => `<div class="prio">${ck(x.done, 'Feito')}<input type="text" maxlength="200" autocomplete="off" value="${esc(x.t)}" placeholder="${esc([].concat(o.ph)[i] ?? [].concat(o.ph).at(-1))}" aria-label="${esc(o.label)}" class="${x.done ? 'done' : ''}"></div>`;
+  el.classList.add('lines'); const place = o.field === 'top' ? 'prioridade' : 'linhas-' + (/^q\d$/.test(o.field) ? 'goals' : o.field);
+  const row = (x, i) => `<div class="prio">${ck(x.done, 'Feito')}<input type="text" data-l="${place}" maxlength="200" autocomplete="off" value="${esc(x.t)}" placeholder="${esc([].concat(o.ph)[i] ?? [].concat(o.ph).at(-1))}" aria-label="${esc(o.label)}" class="${x.done ? 'done' : ''}"></div>`;
   const read = () => { const a = [...el.children].map(r => ({ t: r.lastChild.value, done: r.firstChild.getAttribute('aria-pressed') === 'true' && !!r.lastChild.value.trim() })); return o.fixed ? a : a.filter(x => x.t.trim()); };
   const want = () => { const a = (store.get(o.doc)?.[o.field] || []).map(x => ({ t: x.t || '', done: !!x.done })); return o.fixed ? Array.from({ length: o.fixed }, (_, i) => a[i] || { t: '', done: false }) : a; };
   const save = () => store.edit(o.doc, { ...o.base, [o.field]: read() });
@@ -51,6 +51,7 @@ export function lines(el, o) {
   }
   draw(); return draw;
 }
+/* data-l é o lugar da letra: ver letras.js. */
 /* Campo de texto ligado a um campo do banco: <textarea data-doc="days/2027-01-04" data-f="note">. */
 export function bind(root) {
   root.addEventListener('input', e => { const { doc, f, date: d } = e.target.dataset; if (doc) store.edit(doc, { ...(d && { date: d }), [f]: e.target.value }); });

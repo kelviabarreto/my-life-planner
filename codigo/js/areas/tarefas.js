@@ -7,7 +7,7 @@ let root = null, tab = 'hoje', cat = '', limit = 60;
 export function mount(el) {
   root = el; limit = 60;
   el.innerHTML = `${heading('Tarefas')}<div class="seg" id="tt" role="group" aria-label="Período">${Object.entries(TABS).map(([k, n]) => `<button type="button" data-v="${k}">${n}</button>`).join('')}</div>
-<form class="quick" id="qk"><input name="t" maxlength="200" autocomplete="off" aria-label="Nova tarefa"><button class="main">Incluir</button></form><div class="row" style="margin-top:14px"><label class="row">Categoria<select id="cat" style="width:auto"></select></label></div><div id="out"></div>`;
+<form class="quick" id="qk"><input data-l="tarefa" name="t" maxlength="200" autocomplete="off" aria-label="Nova tarefa"><button class="main">Incluir</button></form><div class="row" style="margin-top:14px"><label class="row">Categoria<select id="cat" style="width:auto"></select></label></div><div id="out"></div>`;
   $('tt').onclick = e => { const v = e.target.dataset.v; if (v) location.hash = 'tarefas/' + v; };
   $('cat').onchange = e => { cat = e.target.value; refresh(); };
   $('qk').onsubmit = e => { e.preventDefault(); const i = e.target.t, t = i.value.trim(); if (!t) return i.focus(); const when = { hoje: 'dia', feitas: 'dia' }[tab] || tab; D.addTask({ t, when, date: D.keyFor(when, today()), cat }); i.value = ''; i.focus(); };

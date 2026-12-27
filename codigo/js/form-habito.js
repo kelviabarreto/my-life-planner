@@ -9,7 +9,7 @@ export const tick = (h, d, cls = '') => { const m = H.markOf(h, d), far = d > to
 export function habitRow(h, d) {
   const m = H.markOf(h, d), mini = h.mini && (m === 2 || (!m && H.easy(d))), f = H.freq(h, d), w = H.week(h, d);
   const meta = [h.time, mini ? 'versão mínima' : h.dur ? H.len(h.dur) : '', f.mode === 'vezes' ? `${w.done} de ${w.goal} nesta semana${H.enough(h, d) ? ', meta cumprida' : ''}` : '', h.note].filter(Boolean).map(esc).join(' · ');
-  return `<div class="item ${m ? 'done' : ''}">${tick(h, d)}<button type="button" class="open" data-habit="${esc(h.id)}" data-k="ho${esc(h.id)}"><span>${esc(mini ? h.mini : h.t)}</span><small>${meta}</small></button><span class="hic" style="--c:${H.colorOf(h)}">${icon(h.icon in H.ICONS ? h.icon : 'h_estrela')}</span></div>`;
+  return `<div class="item ${m ? 'done' : ''}">${tick(h, d)}<button type="button" class="open" data-habit="${esc(h.id)}" data-k="ho${esc(h.id)}"><span data-l="${mini ? 'habito-mini' : 'habito'}">${esc(mini ? h.mini : h.t)}</span><small>${meta}</small></button><span class="hic" style="--c:${H.colorOf(h)}">${icon(h.icon in H.ICONS ? h.icon : 'h_estrela')}</span></div>`;
 }
 export function habitBlock(d) { // lista curta do dia, só com o que é de marcar
   const l = H.dayHabits(d); if (l.length) return l.map(h => habitRow(h, d)).join('');
@@ -25,15 +25,15 @@ export function habitForm(id, preset = {}, saved) { // saved(id): quem abriu que
   const h = id ? store.get('habits/' + id) : { check: true, mode: 'dias', days: [1, 2, 3, 4, 5], times: 3, from: today(), icon: 'h_estrela', color: '', ...preset }; if (!h) return;
   const more = h.to || h.chFrom || h.monthGoal, off = id && H.isPaused(h);
   show(`<form class="edit" novalidate>${head(id ? 'Editar' : 'Novo hábito')}
-<label>Nome<input name="t" maxlength="80" autocomplete="off" value="${esc(h.t)}" placeholder="Ex.: beber água" ${id ? '' : 'autofocus'}></label>
+<label>Nome<input data-l="habito" name="t" maxlength="80" autocomplete="off" value="${esc(h.t)}" placeholder="Ex.: beber água" ${id ? '' : 'autofocus'}></label>
 <label>Tipo<select name="check">${opts({ sim: 'Hábito, para marcar quando fizer', nao: 'Horário fixo da rotina, sem marcar' }, h.check === false ? 'nao' : 'sim')}</select></label>
 <label data-s="hab">Frequência<select name="mode">${opts({ dias: 'Em dias certos da semana', vezes: 'Algumas vezes por semana, em qualquer dia' }, h.mode || 'dias')}</select></label>
 <fieldset class="wd" data-s="dias"><legend>Em quais dias</legend>${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="days" value="${i}" ${(h.days || []).includes(i) ? 'checked' : ''}><span aria-label="${DAYS[i]}">${DAYS[i].slice(0, 3)}</span></label>`).join('')}</fieldset>
 <label data-s="vezes">Quantas vezes por semana<select name="times">${opts(Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(n => [n, n === 1 ? '1 vez' : n + ' vezes'])), h.times || 3)}</select></label>
 <div class="two"><label>Horário (opcional)<input type="time" name="time" value="${h.time || ''}"></label><label>Duração em minutos<input type="number" name="dur" min="0" max="1440" inputmode="numeric" value="${h.dur || ''}"></label></div>
 <label>Lembrete<select name="remind">${opts(D.REMIND, h.remind)}</select></label>
-<label data-s="hab">Versão mínima, para dias difíceis<input name="mini" maxlength="100" autocomplete="off" value="${esc(h.mini)}" placeholder="Ex.: ler 1 página"></label>
-<label>Observação<input name="note" maxlength="160" autocomplete="off" value="${esc(h.note)}"></label>
+<label data-s="hab">Versão mínima, para dias difíceis<input data-l="habito-mini" name="mini" maxlength="100" autocomplete="off" value="${esc(h.mini)}" placeholder="Ex.: ler 1 página"></label>
+<label>Observação<input data-l="habito-nota" name="note" maxlength="160" autocomplete="off" value="${esc(h.note)}"></label>
 <fieldset class="pics" data-s="hab"><legend>Figura</legend>${Object.entries(H.ICONS).map(([k, n]) => `<label><input type="radio" name="icon" value="${k}" ${(h.icon || 'h_estrela') === k ? 'checked' : ''} aria-label="${n}"><span>${icon(k)}</span></label>`).join('')}</fieldset>
 <fieldset class="pics" data-s="hab"><legend>Cor</legend>${Object.entries(H.COLORS).map(([k, n]) => `<label><input type="radio" name="color" value="${k}" ${(h.color || '') === k ? 'checked' : ''} aria-label="${n}"><span><i style="background:${k || 'var(--accent)'}"></i></span></label>`).join('')}</fieldset>
 <details ${more ? 'open' : ''}><summary>Mais opções</summary><div class="two"><label>Começa em<input type="date" name="from" value="${h.from || ''}"></label><label>Termina em (opcional)<input type="date" name="to" value="${h.to || ''}"></label>
