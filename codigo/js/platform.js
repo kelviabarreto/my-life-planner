@@ -13,3 +13,8 @@ export async function saveFile(filename, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+/* Cor dos ícones do Android sobre a página: DARK são ícones claros, LIGHT são ícones escuros. */
+export function bars(top, bottom) {
+  const b = native && window.Capacitor.Plugins?.SystemBars; if (!b) return;
+  b.setStyle({ style: top, bar: 'StatusBar' }).catch(() => {}); b.setStyle({ style: bottom, bar: 'NavigationBar' }).catch(() => {});
+}

@@ -8,6 +8,7 @@ import { native } from './platform.js';
 import { NAMES, tabs, tabOf, areasOf, tabName, tabIcon, opens, used } from './registry.js';
 import * as theme from './theme.js';
 import * as letras from './letras.js';
+import * as icone from './icone.js';
 import * as inicio from './areas/inicio.js';
 import * as calendario from './areas/calendario.js';
 import * as habitos from './areas/habitos.js';
@@ -36,9 +37,9 @@ const TEXT = { open: 'Abrindo…', saving: 'Salvando…', saved: 'Tudo salvo', r
 let area = null, ready = false, deco = null, dpage = '';
 
 function nav() {
-  // No computador aparecem todas; no tablet e no celular, quatro e o botão Mais.
+  // No computador aparecem todas; no tablet e no celular, quatro e o botão Mais. No celular, o Adicionar (#plus) fica no meio da barra, onde não cobre nada.
   const all = tabs(), now = tabOf(area), link = t => `<a href="#${opens(t)}" ${t === now ? 'aria-current="page"' : ''}>${icon(tabIcon(t))}<span>${tabName(t)}</span></a>`;
-  const html = all.slice(0, 4).map(link).join('') + `<button type="button" id="more" class="${all.indexOf(now) > 3 ? 'cur' : ''}" aria-expanded="false" aria-controls="extra">${icon('mais')}<span>Mais</span></button><div id="extra">${all.slice(4).map(link).join('')}</div>`;
+  const html = all.slice(0, 2).map(link).join('') + `<button type="button" id="plus" aria-label="Adicionar">${icon('plus')}</button>` + all.slice(2, 4).map(link).join('') + `<button type="button" id="more" class="${all.indexOf(now) > 3 ? 'cur' : ''}" aria-expanded="false" aria-controls="extra">${icon('mais')}<span>Mais</span></button><div id="extra">${all.slice(4).map(link).join('')}</div>`;
   if ($('nav').dataset.h !== html) { $('nav').dataset.h = html; $('nav').innerHTML = html; }
 }
 /* Aba com duas áreas: dois botões no topo trocam a tela. Some dentro de uma lista, meta ou quadro aberto, que já tem o "Voltar" (css). */
@@ -47,11 +48,11 @@ function pair() {
   if (d.dataset.k !== k) { d.dataset.k = k; d.setAttribute('aria-label', 'Telas de ' + tabName(tabOf(area))); d.innerHTML = l.map(a => `<a href="#${a}">${icon(a)}<span>${NAMES[a]}</span></a>`).join(''); }
   [...d.children].forEach((e, i) => l[i] === area ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current'));
 }
-/* Decorar nas áreas que não têm uma camada própria (Início, Calendário, folhas da caneta e quadros têm a sua). Uma decoração por área; cada lista, meta, matéria e dia do diário tem a sua (page() da área). Blocos com data-anc também seguram peças. */
+/* Decorar nas áreas que não têm uma camada própria (Início, Calendário, folhas da caneta e quadros têm a sua). Uma decoração por área; cada lista, meta, matéria e dia do diário tem a sua (page() da área). Blocos com data-anc também seguram peças. Uma parte que cresceu marca com data-base o pedaço antigo, para as peças não saírem do lugar. */
 function adorn() {
   const v = $('view'), h = v.querySelector('[data-decorar]')?.parentNode, id = decodeURIComponent(location.hash.slice(1)).split('/')[1], p = !h ? '' : area === 'listas' && v.querySelector('#lname') ? 'listas/' + id : AREAS[area].page?.() || area;
   if (p === dpage) { deco?.edit(false); return deco?.sync(); } deco?.destroy(); deco = null; dpage = p; if (!p) return;
-  deco = mural($('main'), { page: p, bar: b => $('view').before(b), ink: () => theme.current().colors.title, anchors: () => { const w = $('view'); return [['topo', w.querySelector('[data-decorar]')?.parentNode], ['corpo', w.querySelector('#out:not(button),#hout,#li,#ls,#bl'), { end: true }], ...[...w.querySelectorAll('[data-anc]')].map(e => [e.dataset.anc, e]), ...(['personalizar', 'ajustes'].includes(area) ? [...w.querySelectorAll('section')].map((s, i) => ['s' + i, s]) : [])]; } });
+  deco = mural($('main'), { page: p, bar: b => $('view').before(b), ink: () => theme.current().colors.title, anchors: () => { const w = $('view'); return [['topo', w.querySelector('[data-decorar]')?.parentNode], ['corpo', w.querySelector('#out:not(button),#hout,#li,#ls,#bl'), { end: true }], ...[...w.querySelectorAll('[data-anc]')].map(e => [e.dataset.anc, e]), ...(['personalizar', 'ajustes'].includes(area) ? [...w.querySelectorAll('section')].map((s, i) => ['s' + i, s.querySelector(':scope>[data-base]') || s]) : [])]; } });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-decorar]')) deco?.edit(true); });
 function show() {
@@ -71,13 +72,13 @@ $('tabs').onclick = e => { const m = e.target.dataset.m; if (m) (area === 'calen
 const menu = on => { $('nav').classList.toggle('open', on); $('more')?.setAttribute('aria-expanded', on); };
 document.addEventListener('click', e => menu(!!e.target.closest('#more') && !$('nav').classList.contains('open')));
 /* Adicionar e Buscar: valem em todas as áreas. Ctrl+K abre a busca. */
-$('add').innerHTML = $('plus').innerHTML = icon('plus') + '<span>Adicionar</span>'; $('find').innerHTML = icon('busca') + '<span>Buscar</span>'; $('add').setAttribute('aria-label', 'Adicionar'); $('find').setAttribute('aria-label', 'Buscar');
+$('add').innerHTML = icon('plus') + '<span>Adicionar</span>'; $('find').innerHTML = icon('busca') + '<span>Buscar</span>'; $('add').setAttribute('aria-label', 'Adicionar'); $('find').setAttribute('aria-label', 'Buscar');
 const picked = () => (area === 'calendario' ? calendario : area === 'inicio' ? inicio : null)?.selected() || today();
-$('add').onclick = $('plus').onclick = () => ready && addMenu(picked()); $('find').onclick = () => ready && searchBox();
+$('add').onclick = () => ready && addMenu(picked()); $('nav').addEventListener('click', e => { if (ready && e.target.closest('#plus')) addMenu(picked()); }); $('find').onclick = () => ready && searchBox();
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && ready) { e.preventDefault(); searchBox(); } });
 
 /* entrada */
-const enter = on => { $('login').hidden = !on; $('app').hidden = on; };
+const enter = on => { $('login').hidden = !on; $('app').hidden = on; theme.bars(); };
 function askLogin(msg = '') {
   enter(true); $('lmsg').textContent = msg;
   $('lform').onsubmit = async e => {
@@ -97,9 +98,9 @@ async function start(u) {
   banco.setFault(e => { const t = e ? NOTE[e.code] ?? '' : ''; if (ready && t !== notice) { notice = t; $('notice').hidden = !t; $('notice').textContent = t; } if (!ready && e) { $('notice').hidden = false; $('notice').textContent = t || 'Sem internet. Na primeira vez neste aparelho, o planner precisa dela para buscar seus dados. Vou continuar tentando.'; } });
   await store.open(u.id, s => { $('status').textContent = TEXT[s]; }); fotos.begin(u.id);
   await Promise.all([store.follow('config', 'config'), store.follow('themes', 'themes'), inicio.follow(), ...['weeks', 'months', 'years', 'events', 'tasks', 'lists', 'items', 'pages', 'habits', 'marks', 'decor', 'boards', 'folders', 'goals', 'subjects', 'topics', 'sessions', 'health', 'cares', 'workouts', 'gyms', 'moves', 'bills', 'cards', 'accounts', 'saves', 'budgets', 'fcats', 'banks', 'baccs', 'btx', 'brules'].map(c => store.follow(c, c))]);
-  $('notice').hidden = true; ready = true; theme.paint(); letras.paint(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin(); bancos.begin();
+  $('notice').hidden = true; ready = true; theme.paint(); letras.paint(); icone.apply(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin(); bancos.begin();
   store.onChange(paths => {
-    if (paths.some(p => /^(config|themes)\//.test(p))) { theme.paint(); letras.paint(); nav(); }
+    if (paths.some(p => /^(config|themes)\//.test(p))) { theme.paint(); letras.paint(); icone.apply(); nav(); }
     AREAS[area].refresh?.(paths); deco?.sync();
   });
 }

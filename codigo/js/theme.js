@@ -1,6 +1,7 @@
 // Temas, cores e fontes. Um tema tem sete cores; o resto é calculado a partir delas.
 import * as store from './store.js';
 import { ART } from './arte.js';
+import { bars as systemBars } from './platform.js';
 export const COLORS = { bg: 'Fundo', ink: 'Texto', title: 'Títulos', box: 'Caixas', accent: 'Destaque', day: 'Cartão do dia', soft: 'Notas e abas' };
 // O campo art (opcional) escolhe os desenhos do tema em js/arte.js.
 const t = (name, dark, ...c) => ({ name, dark, colors: Object.fromEntries(Object.keys(COLORS).map((k, i) => [k, c[i]])) });
@@ -53,6 +54,12 @@ export function paint() {
   vars['--size'] = Math.min(22, Math.max(14, +p.size || 16)) + 'px'; vars['color-scheme'] = th.dark ? 'dark' : 'light';
   for (const k in vars) r.setProperty(k, vars[k]);
   try { localStorage.setItem('mlp-tema', JSON.stringify(vars)); } catch {}
+  bars();
+}
+/* Relógio, bateria e botões do Android: claros ou escuros conforme a cor que está atrás deles, e não conforme o modo do aparelho. */
+export function bars() {
+  const s = getComputedStyle(document.documentElement), tone = k => { const c = s.getPropertyValue(k).trim(); return valid(c) && on(c) === '#ffffff' ? 'DARK' : 'LIGHT'; };
+  systemBars(tone('--bg'), tone(innerWidth <= 700 ? '--box' : '--bg'));
 }
 // Pinta com o último tema deste aparelho enquanto os dados carregam.
-export function paintLast() { try { const v = JSON.parse(localStorage.getItem('mlp-tema')); for (const k in v) document.documentElement.style.setProperty(k, v[k]); } catch {} }
+export function paintLast() { try { const v = JSON.parse(localStorage.getItem('mlp-tema')); for (const k in v) document.documentElement.style.setProperty(k, v[k]); } catch {} bars(); }
