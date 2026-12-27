@@ -28,6 +28,7 @@ import * as caneta from './areas/caneta.js';
 import * as personalizar from './areas/personalizar.js';
 import * as ajustes from './areas/ajustes.js';
 import { mural } from './mural.js';
+import { calm } from './ui.js';
 import { addMenu, searchBox, close } from './formularios.js';
 import * as bancos from './bancos.js';
 import * as lembretes from './lembretes.js';
@@ -93,6 +94,7 @@ function askLogin(msg = '') {
 $('leye').onclick = () => { const p = $('lpass'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; $('leye').textContent = on ? 'Esconder' : 'Mostrar'; };
 
 const NOTE = { setup: 'Falta configurar o banco: rode o arquivo 01-configurar.sql no Supabase. O que você escrever fica guardado neste aparelho até lá.', login: 'Seu login venceu. Saia e entre de novo em Ajustes, na tela Conta. Nada do que você escreveu se perde.', unavailable: '' };
+let late = []; const redraw = () => { const l = late; late = []; AREAS[area].refresh?.(l); deco?.sync(); };
 async function start(u) {
   enter(false); theme.paintLast(); let notice = '';
   banco.setFault(e => { const t = e ? NOTE[e.code] ?? '' : ''; if (ready && t !== notice) { notice = t; $('notice').hidden = !t; $('notice').textContent = t; } if (!ready && e) { $('notice').hidden = false; $('notice').textContent = t || 'Sem internet. Na primeira vez neste aparelho, o planner precisa dela para buscar seus dados. Vou continuar tentando.'; } });
@@ -101,7 +103,7 @@ async function start(u) {
   $('notice').hidden = true; ready = true; theme.paint(); letras.paint(); icone.apply(); show(); news(); lembretes.begin(); cronometro.begin(); descanso.begin(); bancos.begin();
   store.onChange(paths => {
     if (paths.some(p => /^(config|themes)\//.test(p))) { theme.paint(); letras.paint(); icone.apply(); nav(); }
-    AREAS[area].refresh?.(paths); deco?.sync();
+    late.push(...paths); calm(redraw);
   });
 }
 /* Telas novas chegam sozinhas (ver carregador.js). Só uma mudança na parte Android pede outro APK. */

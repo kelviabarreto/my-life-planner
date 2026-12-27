@@ -348,3 +348,5 @@ body{background-image:var(--art-fundo,none);background-size:420px 520px;backgrou
 /* ícone do aplicativo (js/icone.js) */
 #ico{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px 18px;align-items:center;margin-top:26px;border-top:1px solid var(--line);padding-top:22px}#ico img{display:block}#ico .seg{margin-top:8px}#icol,#icot{grid-column:1/-1}
 #icol{display:flex;flex-wrap:wrap;gap:8px}#icol button{padding:5px;border:3px solid transparent;border-radius:22px;background:none;line-height:0}#icol button[aria-pressed=true]{border-color:var(--accent)}
+#fl2>.row+section{margin-top:26px}#fbank:not(:empty)+.row{margin-top:18px}
+.edit label.row{flex-wrap:nowrap}.edit>.row.between:has(>#dt){flex-wrap:nowrap}.edit>.row.between:has(>#dt)>.row{flex:none}

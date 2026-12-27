@@ -6,6 +6,15 @@ import * as D from './dados.js';
 export const br = (d, year) => { const x = date(d); return `${x.getDate()} de ${MONTHS[x.getMonth()]}${year || d.slice(0, 4) !== today().slice(0, 4) ? ' de ' + x.getFullYear() : ''}`; };
 export const near = d => d === today() ? 'Hoje' : d === plus(today(), 1) ? 'Amanhã' : d === plus(today(), -1) ? 'Ontem' : `${cap(DAYS[date(d).getDay()])}, ${br(d)}`;
 
+/* Sair de um campo de texto direto para um botão salva o campo e redesenha a tela. Se isso acontece com o dedo ainda no botão,
+   ele é trocado antes do clique e o toque se perde. Por isso, nesse caso, o desenho espera o dedo sair: calm(refresh). */
+let held = 0; const queue = new Set(), TYPED = 'textarea,select,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file])';
+const free = () => { held = 0; const l = [...queue]; queue.clear(); l.forEach(fn => fn()); };
+export function calm(fn) { if (Date.now() - held >= 3000) return fn(); if (!queue.size) setTimeout(() => queue.size && free(), 3000); queue.add(fn); }
+addEventListener('pointerdown', () => { held = document.activeElement?.matches(TYPED) ? Date.now() : 0; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { const h = held; if (h) setTimeout(() => held === h && free(), 150); }, true);
+addEventListener('click', () => { if (held) { held = 0; setTimeout(free); } }, true);
+
 /* Troca o conteúdo só quando mudou, sem perder o foco (data-k identifica cada controle). */
 export function html(el, s) {
   if (!el || el.dataset.h === s) return; const f = el.contains(document.activeElement) && document.activeElement.dataset.k;
@@ -43,7 +52,7 @@ export function lines(el, o) {
   el.oninput = e => { save(); if (!o.fixed && el.lastChild.contains(e.target)) el.insertAdjacentHTML('beforeend', row({ t: '', done: false }, 9)); };
   el.onclick = e => { const b = e.target.closest('.ck'); if (!b) return; if (!b.nextSibling.value.trim()) return b.nextSibling.focus(); const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.nextSibling.classList.toggle('done', on); save(); };
   el.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.parentNode.nextSibling?.lastChild.focus(); } };
-  el.addEventListener('focusout', () => setTimeout(draw));
+  el.addEventListener('focusout', () => setTimeout(() => calm(draw)));
   function draw() {
     if (!el.isConnected || (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return;
     const w = want(); if (el.children.length === w.length + (o.fixed ? 0 : 1) && JSON.stringify(read()) === JSON.stringify(o.fixed ? w : w.filter(x => x.t.trim()))) return;

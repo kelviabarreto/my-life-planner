@@ -5,7 +5,7 @@ import * as store from '../store.js';
 import * as F from '../financas.js';
 import * as R from '../relatorio-fin.js';
 import { columns, line } from '../graficos.js';
-import { heading, html, empty, seg, meter, br } from '../ui.js';
+import { heading, html, empty, seg, meter, br, calm } from '../ui.js';
 import { linkOfAcc } from '../bancos.js';
 import { bankNote, openBanks, draw as drawBanks } from '../tela-bancos.js';
 import { finRow, warnRow, catIcon, moveForm, billForm, cardForm, payForm, totalForm, saveForm, valueForm, accountForm, catForm } from '../form-financas.js';
@@ -46,7 +46,7 @@ function build() {
     const send = (b, fn) => async () => { $(b).disabled = true; try { await fn(data()); } catch (e) { if (e?.code !== 'declined') toast('Não consegui gerar o arquivo agora.'); } if ($(b)) $(b).disabled = false; }; $('rpdf').onclick = send('rpdf', R.pdf); $('rcsv').onclick = send('rcsv', R.csv); }
   o.onclick = click;
   if ($('cedit')) $('cedit').onclick = () => cardForm(cur); if ($('cnew')) $('cnew').onclick = () => catForm(null, 's'); if ($('cnewe')) $('cnewe').onclick = () => catForm(null, 'e'); if ($('anew')) $('anew').onclick = () => accountForm();
-  if (tab === 'orcamento') { o.addEventListener('change', e => { const k = e.target.dataset.lim; if (!k) return; const t = e.target.value.trim(), v = t ? F.cents(t) : 0; if (!(v >= 0)) { toast('Não entendi este valor. Escreva, por exemplo, 300 ou 300,00.'); return refresh(); } F.setLimit(at, k, v); }); o.addEventListener('focusout', () => setTimeout(() => root?.isConnected && refresh())); }
+  if (tab === 'orcamento') { o.addEventListener('change', e => { const k = e.target.dataset.lim; if (!k) return; const t = e.target.value.trim(), v = t ? F.cents(t) : 0; if (!(v >= 0)) { toast('Não entendi este valor. Escreva, por exemplo, 300 ou 300,00.'); return refresh(); } F.setLimit(at, k, v); }); o.addEventListener('focusout', () => setTimeout(() => calm(refresh))); }
 }
 const periods = v => { const y = F.now().slice(0, 4), ms = F.range(F.first() < F.addM(F.now(), -1) ? F.first() : F.addM(F.now(), -1), F.now()).reverse(), ys = [...new Set([y, String(+y - 1), ...ms.map(m => m.slice(0, 4))])].sort().reverse(); if (v.length === 7 && !ms.includes(v)) ms.push(v); if (v.length === 4 && !ys.includes(v)) ys.push(v); return `<optgroup label="Meses">${ms.map(m => `<option value="${m}" ${m === v ? 'selected' : ''}>${R.label(m)}</option>`).join('')}</optgroup><optgroup label="Anos">${ys.map(m => `<option ${m === v ? 'selected' : ''}>${m}</option>`).join('')}</optgroup>`; };
 const data = () => tab === 'comparar' ? R.compare(at, at2) : R.report(at);

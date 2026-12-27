@@ -12,6 +12,12 @@ export const SAY = {
 export const say = e => SAY[e?.code] || 'Não consegui terminar agora. Nada foi perdido, tente de novo.';
 export const banks = () => store.list('banks').filter(b => !b.gone && b.name).sort((a, b) => (a.at0 || 0) - (b.at0 || 0));
 export const accs = id => store.list('baccs').filter(a => !a.gone && a.bank && (!id || a.bank === id)).sort((a, b) => a.kind.localeCompare(b.kind) * -1 || a.name.localeCompare(b.name));
+/* A Pluggy chama todos os bancos dela de "MeuPluggy". Nesse caso vale o nome que ela deu à conta ou ao cartão no planner ou, antes de escolher, o que o banco informou. */
+export function bankName(id) {
+  const n = store.get('banks/' + id)?.name || ''; if (n && !/pluggy/i.test(n)) return n;
+  const l = accs(id), mine = l.map(a => a.link && store.get(a.link)).filter(x => x && !x.gone && x.name).map(x => x.name), all = [...new Set(mine.length ? mine : l.map(a => a.name).filter(x => x && !/pluggy/i.test(x)))];
+  return all.length > 2 ? `${all.slice(0, 2).join(', ')} e mais ${all.length - 2}` : all.join(' e ') || 'Banco';
+}
 export const pendingAccs = () => banks().flatMap(b => accs(b.id)).filter(a => a.link === undefined || a.link === null);
 export const on = () => banks().length > 0;
 let busy = null, progress = '', cooldown = 0; export const running = () => busy ? progress || 'Lendo os bancos…' : '';
@@ -56,9 +62,9 @@ async function run(only) {
   const got = [], out = { news: 0, joined: 0, lost: 0, fails: [] }, list = banks().filter(b => !only || only.includes(b.id)), stamp = new Date().toISOString(), full = []; tell('');
   if (!(await store.flush()) && store.pending()) throw Object.assign(new Error(), { code: 'internet' });
   for (const b of list) {
-    tell(`Lendo ${b.name}…`);
+    tell(`Lendo ${bankName(b.id)}…`);
     try {
-      const r = await readBank(b.id); if (r.fim && Date.parse(r.fim) < Date.now()) { out.fails.push(b.name); continue; }
+      const r = await readBank(b.id); if (r.fim && Date.parse(r.fim) < Date.now()) { out.fails.push(bankName(b.id)); continue; }
       for (const a of accs(b.id)) {
         if (!a.link) continue; const card = a.kind === 'cartao', old = card ? 40 : 0, from = plus(a.from || today(), -old), near = plus(today(), -45), since = a.seen && from < near ? near : from, l = new Map();
         const pages = async args => { for (let more = null, n = 0; n < 60; n++) { const p = await call('extrato', more ? { p_conta: a.id, p_mais: more } : { p_conta: a.id, ...args }); for (const x of p.l) l.set(x.id, x); if (!(more = p.mais)) return; } throw Object.assign(new Error(), { code: 'fora' }); };
@@ -66,7 +72,7 @@ async function run(only) {
         const bills = card ? await call('faturas', { p_conta: a.id }) : []; got.push({ acc: a.id, list: [...l.values()], bills, since: r.contas.length ? since : '' });
       }
       full.push(b.id);
-    } catch (e) { if (['chave', 'sem', 'login', 'falta', 'internet'].includes(e.code)) throw e; out.fails.push(b.name); store.edit('banks/' + b.id, { st: 'erro', msg: say(e) }); }
+    } catch (e) { if (['chave', 'sem', 'login', 'falta', 'internet'].includes(e.code)) throw e; out.fails.push(bankName(b.id)); store.edit('banks/' + b.id, { st: 'erro', msg: say(e) }); }
   }
   tell('Organizando os lançamentos…');
   if (got.length) {

@@ -3,7 +3,7 @@ import { $, esc, icon, uid, toast } from '../util.js';
 import * as store from '../store.js';
 import * as D from '../dados.js';
 import { moveForm } from '../form-financas.js';
-import { heading, decBtn, html, empty } from '../ui.js';
+import { heading, decBtn, html, empty, calm } from '../ui.js';
 let root = null, cur = '';
 export function mount(el) { root = el; }
 export function route(rest) {
@@ -19,7 +19,7 @@ export function route(rest) {
     $('ni').onsubmit = e => { e.preventDefault(); const i = e.target.t, t = i.value.trim(); if (!t) return i.focus(); D.addItem(cur, t); i.value = ''; i.focus(); };
     $('li').onclick = e => { const b = e.target.closest('[data-ck],[data-rm]'); if (!b) return; const id = b.dataset.ck || b.dataset.rm, x = store.get('items/' + id); if (b.dataset.ck) store.edit('items/' + id, { done: !x.done }); else { store.edit('items/' + id, { gone: true }); toast('Item removido.', () => store.edit('items/' + id, { gone: false })); } };
     $('li').oninput = e => { const { id, f } = e.target.dataset; if (id) store.edit('items/' + id, { [f]: e.target.value }); };
-    $('li').addEventListener('focusout', () => setTimeout(refresh));
+    $('li').addEventListener('focusout', () => setTimeout(() => calm(refresh)));
     $('clr').onclick = () => { const d = all().filter(i => i.done); if (!d.length) return toast('Nenhum item marcado.'); d.forEach(i => store.edit('items/' + i.id, { gone: true })); toast(`${d.length} ${d.length === 1 ? 'item removido' : 'itens removidos'}.`, () => d.forEach(i => store.edit('items/' + i.id, { gone: false }))); };
     if ($('lbuy')) $('lbuy').onclick = () => { const d = all().filter(i => i.done), ids = d.map(i => i.id); moveForm(null, { k: 's', t: 'Mercado', cat: 'alimentacao', note: d.map(i => i.t).join(', ').slice(0, 900), from: () => { if (ids.length) toast(`Gasto salvo. Tirar da lista ${ids.length === 1 ? 'o item marcado' : `os ${ids.length} marcados`}?`, () => ids.forEach(i => store.edit('items/' + i, { gone: true })), 'Tirar'); } }); };
     $('ldel').onclick = () => { store.edit(path, { gone: true }); location.hash = 'listas'; toast('Lista excluída.', () => store.edit(path, { gone: false })); };

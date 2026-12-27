@@ -8,7 +8,7 @@ import * as C from '../cronometro.js';
 import * as lembretes from '../lembretes.js';
 import { habitForm } from '../form-habito.js';
 import { show, close, head, opts } from '../formularios.js';
-import { heading, html, empty, seg, meter, bars, bind, taskRow, near, br } from '../ui.js';
+import { heading, html, empty, seg, meter, bars, bind, taskRow, near, br, calm } from '../ui.js';
 const TABS = { hoje: 'Estudar', materias: 'Matérias', cronograma: 'Cronograma', horas: 'Horas' }, MODES = { livre: 'Cronômetro', tempo: 'Temporizador', pomodoro: 'Pomodoro' }, SPAN = { semana: 'Semana', mes: 'Mês', ano: 'Ano' }, S = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 let root = null, tab = 'hoje', cur = '', at = today(), span = 'semana', mode = 'livre', sub = '', topic = '', draws = [], perm = '';
 export const page = () => cur ? 'estudos/' + cur : 'estudos';
@@ -106,7 +106,7 @@ function one() {
   $('nt').onsubmit = e => { e.preventDefault(); const i = e.target.t, t = i.value.trim(); if (!t) return i.focus(); E.addTopics(me, [t]); i.value = ''; i.focus(); };
   root.addEventListener('click', click);
   $('tl').addEventListener('click', e => { const id = e.target.closest('[data-rm]')?.dataset.rm; if (id) { store.edit('topics/' + id, { gone: true }); toast('Conteúdo removido.', () => store.edit('topics/' + id, { gone: false })); } });
-  $('tl').oninput = e => { if (e.target.dataset.id) store.edit('topics/' + e.target.dataset.id, { t: e.target.value }); }; $('tl').addEventListener('focusout', () => setTimeout(refresh));
+  $('tl').oninput = e => { if (e.target.dataset.id) store.edit('topics/' + e.target.dataset.id, { t: e.target.value }); }; $('tl').addEventListener('focusout', () => setTimeout(() => calm(refresh)));
 }
 function refreshOne() {
   const s = E.get(cur); if (!s) { location.hash = 'estudos/materias'; return; } if (!$('sname')) return; draws.forEach(f => f());
