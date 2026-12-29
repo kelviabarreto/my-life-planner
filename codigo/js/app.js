@@ -3,7 +3,8 @@
 import { $, icon, MONTHS, today } from './util.js';
 import * as store from './store.js';
 import * as banco from './banco.js';
-import { APK, APK_LINK } from './config.js';
+import { APK, APK_LINK, CLIENTES } from './config.js';
+import * as entrada from './entrada.js';
 import { native } from './platform.js';
 import { NAMES, tabs, tabOf, areasOf, tabName, tabIcon, opens, used } from './registry.js';
 import * as theme from './theme.js';
@@ -30,6 +31,7 @@ import * as ajustes from './areas/ajustes.js';
 import { mural } from './mural.js';
 import { calm } from './ui.js';
 import { addMenu, searchBox, close } from './formularios.js';
+import * as tranca from './tranca.js';
 import * as lembretes from './lembretes.js';
 
 const AREAS = { inicio, habitos, calendario, tarefas, metas, financas, estudos, diario, academia, bem, listas, quadros, caneta, personalizar, ajustes };
@@ -57,7 +59,7 @@ function adorn() {
 document.addEventListener('click', e => { if (e.target.closest('[data-decorar]')) deco?.edit(true); });
 function show() {
   if (!ready) return;
-  const [h, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/'), a = h in AREAS ? h : opens(tabs()[0]), moved = a !== area; menu(false); close();
+  const [h, ...rest] = decodeURIComponent(location.hash.slice(1)).split('/'), a = h in AREAS ? h : opens(tabs()[0]), moved = a !== area; menu(false); close(); if (!tranca.FREE.includes(a)) tranca.lock(true);
   if (moved) {
     AREAS[area]?.leave?.(); area = a;
     const v = document.createElement('div'); v.id = 'view'; $('view').replaceWith(v);
@@ -86,13 +88,15 @@ function askLogin(msg = '') {
     if (!mail || !pass) return $('lmsg').textContent = 'Preencha o e-mail e a senha.';
     b.disabled = true; $('lmsg').textContent = 'Entrando…';
     try { const u = await banco.login(mail, pass, $('lkeep').checked); $('lpass').value = ''; $('lmsg').textContent = ''; await start(u); }
-    catch (x) { $('lmsg').textContent = x.code === 'invalid_credentials' ? 'E-mail ou senha não conferem.' : x.code === 'email_not_confirmed' ? 'Este login ainda não foi confirmado no painel do Supabase.' : x.status === 429 ? 'Muitas tentativas. Espere alguns minutos.' : 'Não consegui entrar. Confira a internet e tente de novo.'; }
+    catch (x) { if (CLIENTES && x.code === 'email_not_confirmed') { await entrada.confirm(mail, pass); $('lpass').value = ''; } else $('lmsg').textContent = x.code === 'invalid_credentials' ? 'E-mail ou senha não conferem.' : x.code === 'email_not_confirmed' ? 'Este login ainda não foi confirmado no painel do Supabase.' : x.status === 429 ? 'Muitas tentativas. Espere alguns minutos.' : 'Não consegui entrar. Confira a internet e tente de novo.'; }
     b.disabled = false;
   };
 }
 $('leye').onclick = () => { const p = $('lpass'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; $('leye').textContent = on ? 'Esconder' : 'Mostrar'; };
 
-const NOTE = { setup: 'Falta configurar o banco: rode o arquivo 01-configurar.sql no Supabase. O que você escrever fica guardado neste aparelho até lá.', login: 'Seu login venceu. Saia e entre de novo em Ajustes, na tela Conta. Nada do que você escreveu se perde.', unavailable: '' };
+const NOTE = { setup: CLIENTES ? 'O planner está em manutenção. O que você escrever fica guardado neste aparelho e é salvo assim que ele voltar.' : 'Falta configurar o banco: rode o arquivo 01-configurar.sql no Supabase. O que você escrever fica guardado neste aparelho até lá.', login: 'Seu login venceu. Saia e entre de novo em Ajustes, na tela Conta. Nada do que você escreveu se perde.', unavailable: '' };
+// trancou sozinho: a busca e a janela Letra e cor podem estar mostrando um trecho do Diário
+tranca.whenLocked(() => { if ($('q')) close(); if ($('ltr')?.open) $('ltr').close(); });
 let late = []; const redraw = () => { const l = late; late = []; AREAS[area].refresh?.(l); deco?.sync(); };
 async function start(u) {
   enter(false); theme.paintLast(); let notice = '';
@@ -125,5 +129,6 @@ new MutationObserver(() => ready && theme.paint()).observe(document.documentElem
 let day = today(); setInterval(() => { if (day !== today()) { const old = day; day = today(); inicio.newDay(old); AREAS[area]?.refresh?.([]); } }, 15000);
 banco.sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && ready) location.reload(); });
 const who = await banco.user();
+if (CLIENTES) entrada.begin(start);
 who ? start(who) : askLogin();
 window.telas?.pronto();

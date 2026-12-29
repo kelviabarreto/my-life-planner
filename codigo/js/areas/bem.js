@@ -1,4 +1,6 @@
 // Bem-estar: água, sono, exercício, autocuidado e evolução. #bem/hoje/<data>, #bem/cuidados e #bem/evolucao/<período>/<data>.
+import * as T from '../tranca.js';
+import { shut } from '../form-tranca.js';
 import { $, esc, icon, cap, uid, toast, today, plus, monday, date, iso, DAYS, MONTHS } from '../util.js';
 import * as store from '../store.js';
 import * as D from '../dados.js';
@@ -74,7 +76,7 @@ function evolution() {
   }, cups = v => { const n = Math.round(v * 10) / 10; return `${plain(n)} ${n === 1 ? 'copo' : 'copos'}`; }, hm = v => hours(Math.round(v)), sh = v => plain(v / 60) + 'h', md = v => MOODS[Math.max(0, Math.round(v) - 1)][0];
   let care = 0; ds.forEach(d => { care += B.careWas(d); });
   html($('bout'), `<div class="row between"><div class="seg" style="margin:0" role="group" aria-label="Período"><a class="btn ${wk ? 'on' : ''}" href="#bem/evolucao/semana/${at}">Semana</a><a class="btn ${wk ? '' : 'on'}" href="#bem/evolucao/mes/${at}">Mês</a></div><div class="row"><a class="sq" href="${go(-1)}" aria-label="Anterior">${icon('left')}</a>${last ? '' : `<a class="sq" href="${go(1)}" aria-label="Próximo">${icon('right')}</a>`}</div></div><h2 style="margin-top:18px">${wk ? `${br(a)} a ${br(b)}` : `${cap(MONTHS[x.getMonth()])} de ${x.getFullYear()}`}</h2>
-<div class="hgrid">${block('ev-sono', 'Sono', B.slept, hm, sh, false)}${block('ev-agua', 'Água', d => +B.rec(d).water || 0, cups, v => plain(v), false)}${block('ev-ex', 'Exercício', B.moved, hm, v => String(Math.round(v)), true, wk && +c.move ? `, meta de ${hours(+c.move)}` : '')}${block('ev-humor', 'Humor', d => +store.get('days/' + d)?.mood || 0, md, v => String(Math.round(v * 10) / 10).replace('.', ','), false)}</div><p class="mute" style="margin-top:18px">${care ? `${care} ${care === 1 ? 'rotina de autocuidado completa' : 'rotinas de autocuidado completas'} no período. ` : ''}O humor vai de 1, muito mal, a 5, muito bem, e vem do Diário e da página do dia.</p>`);
+<div class="hgrid">${block('ev-sono', 'Sono', B.slept, hm, sh, false)}${block('ev-agua', 'Água', d => +B.rec(d).water || 0, cups, v => plain(v), false)}${block('ev-ex', 'Exercício', B.moved, hm, v => String(Math.round(v)), true, wk && +c.move ? `, meta de ${hours(+c.move)}` : '')}${T.locked() ? `<section class="hcard" data-anc="ev-humor" style="margin:0"><h2>Humor</h2>${shut('Está guardado com a senha do Diário.')}</section>` : block('ev-humor', 'Humor', d => +store.get('days/' + d)?.mood || 0, md, v => String(Math.round(v * 10) / 10).replace('.', ','), false)}</div><p class="mute" style="margin-top:18px">${care ? `${care} ${care === 1 ? 'rotina de autocuidado completa' : 'rotinas de autocuidado completas'} no período. ` : ''}O humor vai de 1, muito mal, a 5, muito bem, e vem do Diário e da página do dia.</p>`);
 }
 
 function careForm(id) {

@@ -5,7 +5,10 @@ import { prefs, setPrefs } from '../theme.js';
 import * as banco from '../banco.js';
 import { saveFile } from '../platform.js';
 import * as lembretes from '../lembretes.js';
+import { close } from '../formularios.js';
 import { heading } from '../ui.js';
+import * as T from '../tranca.js';
+import * as senha from '../form-tranca.js';
 import * as fotos from '../fotos.js';
 const APP = 'my-life-planner', OK = new RegExp(`^(${store.COLLECTIONS.join('|')})/[\\w.~:@+-]{1,150}$`);
 let root = null, file = null, album = null;
@@ -22,16 +25,18 @@ export function mount(el) {
 <div id="conf" class="warn" hidden><p id="what"></p><div class="row" style="margin-top:12px"><button type="button" class="main" id="go">Restaurar agora</button><button type="button" id="no">Cancelar</button></div></div><p id="rmsg" role="status" style="margin-top:10px"></p></section>
 <section id="psec" hidden><h2>Fotos</h2><p id="pwait" style="margin:6px 0 14px;max-width:62ch"></p><button type="button" id="pgo">Tentar enviar agora</button></section>
 <section><h2>Lembretes neste aparelho</h2><p id="rem" style="margin:6px 0 14px;max-width:62ch"></p><div class="row"><button type="button" class="main" id="remgo" hidden>Permitir avisos</button><button type="button" id="remtest">Testar aviso</button><button type="button" id="remex" hidden>Avisar no horário exato</button></div><p id="remmsg" role="status" style="margin-top:12px;max-width:62ch"></p><div id="remnext" style="margin-top:12px"></div></section>
-<section><h2>Sua conta</h2><p id="mail" style="margin:6px 0 14px;overflow-wrap:anywhere"></p><form id="pw" class="fields"><label>Nova senha<input type="password" id="pw1" autocomplete="new-password" minlength="8"></label><label>Repita a senha<input type="password" id="pw2" autocomplete="new-password"></label><div style="align-self:end"><button>Trocar senha</button></div></form><p id="pmsg" role="status" style="margin:10px 0 18px"></p><button type="button" id="out">Sair deste aparelho</button><p class="mute" style="margin-top:16px">Versão ${window.telas?.versao || 1} do planner</p></section>`;
+<section><h2>Sua conta</h2><p id="mail" style="margin:6px 0 14px;overflow-wrap:anywhere"></p><form id="pw" class="fields"><label>Nova senha<input type="password" id="pw1" autocomplete="new-password" minlength="8"></label><label>Repita a senha<input type="password" id="pw2" autocomplete="new-password"></label><div style="align-self:end"><button>Trocar senha</button></div></form><p id="pmsg" role="status" style="margin:10px 0 18px"></p><button type="button" id="out">Sair deste aparelho</button><p class="mute" style="margin-top:16px">Versão ${window.telas?.versao || 1} do planner</p></section>
+<section id="dsec"><h2>Senha do Diário</h2><p id="dst" style="margin:6px 0 14px;max-width:62ch"></p><div class="row"><button type="button" class="main" id="dnew">Criar senha</button><button type="button" id="dchg">Trocar senha</button><button type="button" id="doff">Desligar senha</button></div></section>`;
+  $('dnew').onclick = () => senha.create(); $('dchg').onclick = senha.change; $('doff').onclick = senha.remove;
   banco.user().then(u => { if ($('mail')) $('mail').textContent = 'Você entrou com ' + (u?.email || '') + '.'; });
   const say = s => { if (!$('rem')) return; $('rem').textContent = { on: 'Ativados. O aparelho avisa mesmo com o planner fechado. O Android pode atrasar o aviso alguns minutos.', ask: 'Para receber avisos com o planner fechado, permita as notificações.', old: 'Neste aplicativo, os lembretes aparecem só com o planner aberto. Para receber avisos com ele fechado, instale a versão nova do aplicativo.', web: 'Ativados. No computador, os avisos aparecem enquanto o planner estiver aberto.', askweb: 'No computador, os avisos aparecem enquanto o planner estiver aberto. Permita para vê-los também fora da janela.', open: 'Os lembretes aparecem dentro do planner, enquanto ele estiver aberto.' }[s]; $('remgo').hidden = !s.startsWith('ask'); lembretes.exactState().then(x => { if ($('remex')) $('remex').hidden = s !== 'on' || x !== 'denied'; }); next(); };
   lembretes.state().then(say); $('remgo').onclick = async () => say(await lembretes.allow());
   $('remtest').onclick = async () => { $('remmsg').textContent = 'Enviando…'; const t = await lembretes.test(); if ($('remmsg')) { $('remmsg').textContent = t; lembretes.state().then(say); } };
   $('remex').onclick = async () => { const x = await lembretes.askExact(); if ($('remmsg')) { $('remmsg').textContent = x === 'granted' ? 'Pronto. Os avisos vão chegar no horário exato.' : 'A permissão não foi dada. Os avisos continuam, mas podem atrasar.'; lembretes.state().then(say); } };
   $('pw').onsubmit = password; $('out').onclick = out;
-  $('save').onclick = save; $('file').onchange = read; $('go').onclick = restore; $('no').onclick = clear; $('pgo').onclick = () => fotos.flush(); refresh();
+  $('save').onclick = () => T.on() ? senha.ask('O backup leva o que está escrito no Diário. Escreva a senha para baixar.', () => { close(); save(); }) : save(); $('file').onchange = read; $('go').onclick = restore; $('no').onclick = clear; $('pgo').onclick = () => fotos.flush(); refresh();
 }
-export function refresh() { if (!root?.isConnected || !$('last')) return; next(); photos(); const l = prefs().backup; $('last').textContent = l ? 'Último backup: ' + br(l) + '.' : 'Você ainda não fez nenhum backup.'; }
+export function refresh() { if (!root?.isConnected || !$('last')) return; next(); photos(); const p = T.on(); $('dnew').hidden = p; $('dchg').hidden = $('doff').hidden = !p; $('dst').textContent = p ? 'Ligada. O Diário pede a senha ao abrir e depois de 5 minutos sem uso. A gratidão, o humor e a busca também ficam protegidos.' : 'Desligada. Se quiser, coloque uma senha de 4 números só para o Diário.'; const l = prefs().backup; $('last').textContent = l ? 'Último backup: ' + br(l) + '.' : 'Você ainda não fez nenhum backup.'; }
 const names = docs => [...new Set(Object.entries(docs).flatMap(([p, v]) => v.gone ? [] : p.startsWith('decor/') && v.k === 'f' ? [v.n] : p.startsWith('goals/') ? [v.img] : p.startsWith('days/') ? v.photos || [] : []).filter(n => n && fotos.OK.test(n)))]; // decorações, metas e diário
 function photos() {
   if (!$('psec')) return; const n = fotos.pending(), k = names(Object.fromEntries(['decor', 'goals', 'days'].flatMap(c => store.list(c).map(o => [c + '/' + o.id, o])))).length;
@@ -43,7 +48,7 @@ function clear() { file = album = null; $('file').value = ''; $('conf').hidden =
 async function save() {
   const b = $('save'), m = $('smsg'); b.disabled = true; m.textContent = 'Preparando…';
   try {
-    const docs = await store.readAll();
+    const docs = await store.readAll(); delete docs[T.DOC]; // a senha do Diário não vai no arquivo, e restaurar não mexe nela
     const pics = $('withp').checked ? await fotos.pack(names(docs), (i, t) => { m.textContent = `Juntando a foto ${i} de ${t}…`; }) : null;
     await saveFile(`my-life-planner-${today()}.json`, JSON.stringify({ app: APP, version: 1, date: today(), docs, ...(pics && { photos: pics.out }) }));
     setPrefs({ backup: today() }); m.textContent = 'Backup pronto. Guarde o arquivo em um lugar seguro.' + (pics?.lost ? ` ${pics.lost === 1 ? 'Uma foto não pôde ser baixada e ficou' : pics.lost + ' fotos não puderam ser baixadas e ficaram'} de fora.` : '');
@@ -55,7 +60,7 @@ async function read() {
   try {
     const j = JSON.parse(await f.text()), docs = Object.entries(j.docs || {});
     if (j.app !== APP || j.version !== 1 || !docs.length || !docs.every(([p, v]) => OK.test(p) && v && typeof v === 'object' && !Array.isArray(v))) throw 0;
-    file = j.docs; album = j.photos && typeof j.photos === 'object' ? j.photos : null; const n = c => docs.filter(([p]) => p.startsWith(c + '/')).length;
+    file = j.docs; delete file[T.DOC]; album = j.photos && typeof j.photos === 'object' ? j.photos : null; const n = c => docs.filter(([p]) => p.startsWith(c + '/')).length;
     $('what').textContent = `Backup${/^\d{4}-\d\d-\d\d$/.test(j.date) ? ' de ' + br(j.date) : ''}: ${n('days')} dias, ${n('events')} compromissos, ${n('tasks')} tarefas, ${n('items')} itens de listas, ${n('pages')} folhas, ${n('goals')} metas, ${n('boards')} quadros, ${n('moves')} lançamentos de Finanças e ${album ? Object.keys(album).length : 0} fotos.`; if (j.part === 'financas') $('what').textContent = `Backup só de Finanças${/^\d{4}-\d\d-\d\d$/.test(j.date) ? ' de ' + br(j.date) : ''}: ${n('moves')} lançamentos, ${n('bills')} contas e entradas fixas, ${n('cards')} cartões e ${n('saves')} lugares com dinheiro guardado. A ligação com os bancos não volta.`; $('conf').hidden = false;
   } catch { file = null; m.textContent = 'Este arquivo não é um backup do My Life Planner, ou está incompleto. Nada foi alterado.'; }
 }

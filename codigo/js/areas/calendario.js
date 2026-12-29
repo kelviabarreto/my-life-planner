@@ -6,12 +6,14 @@ import { habitBlock } from '../form-habito.js';
 import { current } from '../theme.js';
 import { mural } from '../mural.js';
 import * as M from '../metas.js';
+import * as T from '../tranca.js';
+import { shut } from '../form-tranca.js';
 import * as F from '../financas.js';
 import { finRow } from '../form-financas.js';
 import { html, dueRow, moods, lines, bind, taskRow, eventRow, holidayRow, empty, near, br } from '../ui.js';
 const VIEWS = { dia: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano' }, S = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 let deco = null;
-let root = null, view = 'mes', at = today(), draws = [];
+let root = null, view = 'mes', at = today(), draws = [], closed = false;
 export const selected = () => at;
 export const month = () => +at.slice(5, 7) - 1;
 export const goMonth = m => { location.hash = `calendario/mes/${at.slice(0, 4)}-${String(m + 1).padStart(2, '0')}-01`; };
@@ -33,10 +35,10 @@ const ALL = '<a href="#metas">Ver minhas metas</a>';
 const plusEvent = (d, kind = '') => `<button type="button" class="quiet" data-new="event" data-d="${d}" ${kind ? `data-kind="${kind}"` : ''}>Adicionar</button>`, plusTask = (d, w) => `<button type="button" class="quiet" data-new="task" data-d="${d}" data-when="${w}">Adicionar</button>`;
 
 function build() {
-  if (!root?.isConnected) return; draws = []; deco?.destroy();
+  if (!root?.isConnected) return; draws = []; deco?.destroy(); closed = T.locked();
   const w = monday(at), m = at.slice(0, 7), y = at.slice(0, 4), key = { dia: 'days/' + at, semana: 'weeks/' + w, mes: 'months/' + m, ano: 'years/' + y }[view];
   const body = {
-    dia: `<div class="cols"><div>${block('l-top', 'Prioridades do dia')}${block('ev', 'Compromissos', plusEvent(at))}${block('fd', 'Contas do dia', '<a href="#financas/contas">Ver contas</a>')}${block('tk', 'Tarefas', plusTask(at, 'dia'))}${block('hb', 'Hábitos', '<a href="#habitos/hoje/' + at + '">Ver tudo</a>')}</div><div>${area(key, 'note', 'Anotações', '', at)}${area(key, 'thanks', 'Gratidão do dia', 'Pelo que você agradece hoje?', at)}<section><h2>Como me senti</h2>${moods()}</section><section><h2>Nota para o meu dia</h2><div class="stars" id="score" role="group" aria-label="Nota do dia">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-v="${i}" aria-label="${i} de 5">${icon('star')}</button>`).join('')}</div><p style="margin-top:18px"><a href="#diario/${at}">Escrever no diário deste dia</a></p></section></div></div>`,
+    dia: `<div class="cols"><div>${block('l-top', 'Prioridades do dia')}${block('ev', 'Compromissos', plusEvent(at))}${block('fd', 'Contas do dia', '<a href="#financas/contas">Ver contas</a>')}${block('tk', 'Tarefas', plusTask(at, 'dia'))}${block('hb', 'Hábitos', '<a href="#habitos/hoje/' + at + '">Ver tudo</a>')}</div><div>${area(key, 'note', 'Anotações', '', at)}${closed ? `<section><h2>Gratidão e humor</h2><div id="dlock">${shut('Estão guardados com a senha do Diário.')}</div></section>` : `${area(key, 'thanks', 'Gratidão do dia', 'Pelo que você agradece hoje?', at)}<section><h2>Como me senti</h2>${moods()}</section>`}<section><h2>Nota para o meu dia</h2><div class="stars" id="score" role="group" aria-label="Nota do dia">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-v="${i}" aria-label="${i} de 5">${icon('star')}</button>`).join('')}</div><p style="margin-top:18px"><a href="#diario/${at}">Escrever no diário deste dia</a></p></section></div></div>`,
     semana: `<div class="w7" id="w7"></div><div class="cols"><div>${block('l-goals', 'Metas da semana', ALL)}${block('l-pri', 'Prioridades')}${block('tk', 'Tarefas da semana', plusTask(w, 'semana'))}</div><div>${area(key, 'good', 'O que deu certo', '')}${area(key, 'hard', 'O que foi difícil', '')}${area(key, 'next', 'Para a próxima semana', '')}</div></div>`,
     mes: `<div class="grid7" id="mg"></div><div class="cols"><div>${block('l-goals', 'Objetivos do mês', ALL)}${block('l-projects', 'Projetos do mês')}${block('tk', 'Tarefas do mês', plusTask(m + '-01', 'mes'))}</div><div>${block('im', 'Datas importantes', plusEvent(m + '-01', 'importante'))}${area(key, 'review', 'Revisão do mês', 'O que marcou este mês?')}</div></div>`,
     ano: `<div class="y12" id="y12"></div><div class="cols"><div>${block('l-goals', 'Objetivos do ano', ALL)}${block('l-projects', 'Grandes projetos')}${block('im', 'Datas importantes', plusEvent(y === today().slice(0, 4) ? today() : y + '-01-01', 'importante'))}</div><div>${[1, 2, 3, 4].map(q => block('l-q' + q, `Metas de ${MONTHS[q * 3 - 3]} a ${MONTHS[q * 3 - 1]}`)).join('')}</div></div>`,
@@ -49,11 +51,12 @@ function build() {
   for (const q of [1, 2, 3, 4]) L('l-q' + q, 'q' + q, 'Meta', ['Escreva uma meta', 'Mais uma']);
   const n = root.cloneNode(false); // troca o elemento para não acumular escutas da página anterior
   while (root.firstChild) n.append(root.firstChild); root.replaceWith(n); root = n; draws.push(bind(root));
-  if (view === 'dia') for (const [id, f] of [['mood', 'mood'], ['score', 'score']]) $(id).onclick = e => { const v = +e.target.closest('[data-v]')?.dataset.v; if (v) store.edit(key, { date: at, [f]: store.get(key)?.[f] === v ? 0 : v }); };
+  if (view === 'dia') for (const [id, f] of [['mood', 'mood'], ['score', 'score']]) if ($(id)) $(id).onclick = e => { const v = +e.target.closest('[data-v]')?.dataset.v; if (v) store.edit(key, { date: at, [f]: store.get(key)?.[f] === v ? 0 : v }); };
   if ($('dfav')) $('dfav').onclick = () => store.edit(key, { date: at, fav: !store.get(key)?.fav });
   // Adesivos presos aos blocos da página: título, seções, e os quadradinhos de cada dia ou mês.
   const me = root; deco = mural(me, { page: `calendario/${view}/${{ dia: at, semana: w, mes: m + '-01', ano: y + '-01-01' }[view]}`, bar: b => me.prepend(b), ink: () => current().colors.title, done: on => { $('dec').hidden = on; }, anchors: () => [
-    ['ch', $('ch')], ...[...me.querySelectorAll('.cols section')].map(s => [s.querySelector('[id]:not(label)')?.id, s]),
+    ['ch', $('ch')], ...[...me.querySelectorAll('.cols section')].map(s => [s.querySelector('[id]:not(label)')?.id, s]), ...(closed && $('dlock') ? ['f-thanks', 'mood'].map(k => [k, $('dlock').parentNode]) : []), // trancado: as peças desses blocos ficam perto do lugar delas
+   
     ...[...me.querySelectorAll('.wday')].map(e => [e.firstChild.dataset.k, e, { fy: true, s: 1 }]), ...[...me.querySelectorAll('.cell')].map(e => [e.firstChild.dataset.k, e, { fy: true, s: e.offsetWidth / 130 }]), ...[...me.querySelectorAll('.mini')].map(e => [e.dataset.k, e, { fy: true, s: e.offsetWidth / 230 }])] });
   $('dec').onclick = () => deco.edit(true);
   refresh();
@@ -63,12 +66,12 @@ const chips = d => [D.holiday(d) && `<span class="chip hol">${esc(D.holiday(d).r
 const tasksHtml = (list, none, d) => list.length ? list.map(t => taskRow(t, d)).join('') : empty(none);
 
 export function refresh() {
-  if (!root?.isConnected || !$('ch')) return; draws.forEach(f => f()); const now = today();
+  if (!root?.isConnected || !$('ch')) return; if (view === 'dia' && closed !== T.locked()) return build(); draws.forEach(f => f()); const now = today();
   if (view === 'dia') {
     const r = store.get('days/' + at) || {}, h = D.holiday(at);
     html($('ev'), (h ? holidayRow(h) : '') + D.eventsOn(at).map(e => eventRow(e, at)).join('') + M.dueOn(at).map(x => dueRow(x)).join('') || empty('Nenhum compromisso.')); { const l = F.dueOn(at); $('fd').closest('section').hidden = !l.length; html($('fd'), l.map(x => finRow(x)).join('')); } html($('tk'), tasksHtml(D.tasksOn(at), 'Nenhuma tarefa para este dia.', at));
     html($('hb'), habitBlock(at));
-    $('mood').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === r.mood)); $('score').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v <= (r.score || 0))); $('dfav').setAttribute('aria-pressed', !!r.fav);
+    $('mood')?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === r.mood)); $('score').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v <= (r.score || 0))); $('dfav').setAttribute('aria-pressed', !!r.fav);
   }
   if (view === 'semana') {
     const w = monday(at);

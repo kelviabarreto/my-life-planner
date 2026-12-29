@@ -18,7 +18,21 @@ export async function login(email, password, keep) {
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw error; return data.user;
 }
+/* confere a senha da conta de quem já entrou (esqueceu a senha do Diário) */
+export async function checkPassword(password) { const u = await user(), { error } = await sb.auth.signInWithPassword({ email: u?.email || '', password }); if (error) throw error; }
 export async function changePassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; }
+/* cadastro e recuperação de senha: só a edição de clientes usa (js/entrada.js) */
+const keepLogin = () => localStorage.setItem(REMEMBER, document.getElementById('lkeep').checked ? 'sim' : 'nao');
+// Devolve a pessoa se já entrou, 'existe' se o e-mail já tem conta, ou null quando falta o código.
+export async function signUp(email, password) {
+  keepLogin(); const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) { if (/^(user_already_exists|email_exists)$/.test(error.code)) return 'existe'; throw error; }
+  return data.session ? data.user : data.user?.identities?.length === 0 ? 'existe' : null;
+}
+export async function resendCode(email) { const { error } = await sb.auth.resend({ type: 'signup', email }); if (error) throw error; }
+export async function askReset(email) { const { error } = await sb.auth.resetPasswordForEmail(email); if (error) throw error; }
+export async function checkCode(email, token, type) { keepLogin(); const { data, error } = await sb.auth.verifyOtp({ email, token, type }); if (error) throw error; return data.user; }
+export async function logoutOthers() { await sb.auth.signOut({ scope: 'others' }).catch(() => {}); }
 export async function logout() { const u = await user(); if (u) await idb.clear(u.id + '|').catch(() => {}); await sb.auth.signOut({ scope: 'local' }); }
 
 const fault = (e, status) => ({ code: /PGRST20[25]|42P01|42883/.test(e?.code) ? 'setup' : status === 401 || /PGRST30/.test(e?.code) ? 'login' : 'unavailable', message: e?.message || '' });

@@ -6,6 +6,7 @@
    weeks/<segunda>, months/<AAAA-MM>, years/<AAAA>: metas, prioridades, projetos e revisões.
    Repetições não geram cópias: cada dia pergunta "isto acontece hoje?" (occurs). */
 import * as store from './store.js';
+import * as T from './tranca.js';
 import { uid, iso, date, plus, monday, today } from './util.js';
 
 export const KINDS = { compromisso: 'Compromisso', consulta: 'Consulta', evento: 'Evento', importante: 'Data importante', aniversario: 'Aniversário', viagem: 'Viagem', comemoracao: 'Comemoração' };
@@ -93,8 +94,8 @@ export function search(q) {
   for (const e of events()) if (hit(e.t, e.place, e.note, KINDS[e.kind])) out.push({ type: 'event', id: e.id, t: e.t, d: next(e), kind: KINDS[e.kind] });
   for (const t of tasks()) if (hit(t.t, t.note, t.cat, ...(t.sub || []).map(s => s.t))) out.push({ type: 'task', id: t.id, t: t.t, d: t.repeat ? next(t) : t.date, kind: 'Tarefa' });
   for (const l of lists()) { if (hit(l.name)) out.push({ type: 'list', id: l.id, t: l.name, kind: 'Lista' }); for (const i of items(l.id)) if (hit(i.t, i.note)) out.push({ type: 'list', id: l.id, t: i.t, kind: l.name }); }
-  for (const r of store.list('days')) { const s = [...(r.top || []).map(x => x.t), r.note, r.thanks]; if (hit(...s)) out.push({ type: 'go', id: 'calendario/dia/' + r.id, t: s.find(x => x && w.some(k => plain(x).includes(k))) || '', d: r.id, kind: 'Página do dia' }); }
-  for (const r of store.list('days')) { const s = [r.diary, r.best, r.think, ...(r.feel || [])]; if (hit(...s)) out.push({ type: 'go', id: 'diario/' + r.id, t: (s.find(x => x && w.some(k => plain(x).includes(k))) || '').slice(0, 120), d: r.id, kind: 'Diário' }); }
+  for (const r of store.list('days')) { const s = [...(r.top || []).map(x => x.t), r.note, T.locked() ? '' : r.thanks]; if (hit(...s)) out.push({ type: 'go', id: 'calendario/dia/' + r.id, t: s.find(x => x && w.some(k => plain(x).includes(k))) || '', d: r.id, kind: 'Página do dia' }); }
+  if (!T.locked()) for (const r of store.list('days')) { const s = [r.diary, r.best, r.think, ...(r.feel || [])]; if (hit(...s)) out.push({ type: 'go', id: 'diario/' + r.id, t: (s.find(x => x && w.some(k => plain(x).includes(k))) || '').slice(0, 120), d: r.id, kind: 'Diário' }); }
   for (const [c, v, n] of [['weeks', 'semana', 'Página da semana'], ['months', 'mes', 'Página do mês'], ['years', 'ano', 'Página do ano']]) for (const r of store.list(c)) {
     const s = Object.entries(r).filter(([k]) => k !== 'id').flatMap(([, x]) => Array.isArray(x) ? x.map(y => y.t) : typeof x === 'string' ? [x] : []);
     if (hit(...s)) out.push({ type: 'go', id: `calendario/${v}/${(r.id + '-01-01').slice(0, 10)}`, t: s.find(x => x && w.some(k => plain(x).includes(k))) || '', d: (r.id + '-01-01').slice(0, 10), kind: n });
@@ -102,6 +103,6 @@ export function search(q) {
   for (const p of store.list('pages')) { if (p.gone) continue; const f = store.get('folders/' + p.folder), n = f && !f.gone ? f.name : ''; if (hit(p.title, p.about, n)) out.push({ type: 'go', id: 'caneta/' + p.id, t: p.title || 'Sem nome', kind: ['Folha da caneta', n && 'pasta ' + n, p.about].filter(Boolean).join(' · ') }); }
   for (const b of store.list('boards')) if (!b.gone && hit(b.name, b.cat, b.year)) out.push({ type: 'go', id: 'quadros/' + b.id, t: b.name, kind: 'Quadro dos sonhos' });
   const alive = p => { const [a, i] = p.split('/'); return a === 'listas' && i ? !store.get('lists/' + i)?.gone : a === 'caneta' ? !store.get('pages/' + i)?.gone : a === 'quadros' ? !store.get('boards/' + i)?.gone : a === 'metas' && i ? !store.get('goals/' + i)?.gone : a === 'estudos' && i ? !store.get('subjects/' + i)?.gone : true; };
-  for (const o of store.list('decor')) if (!o.gone && o.k === 't' && o.page && hit(o.t) && alive(o.page)) out.push({ type: 'go', id: o.page, t: o.t, d: /^(calendario|diario)\//.test(o.page) ? o.page.slice(-10) : undefined, kind: 'Texto em ' + (o.page === 'inicio' ? 'Início' : { tarefas: 'Tarefas', habitos: 'Hábitos', listas: 'Listas', metas: 'Metas', financas: 'Finanças', estudos: 'Estudos', diario: 'Diário', bem: 'Bem-estar', personalizar: 'Personalizar', ajustes: 'Conta', calendario: 'página do calendário', caneta: 'folha da caneta', quadros: 'quadro dos sonhos' }[o.page.split('/')[0]] || 'página') });
+  for (const o of store.list('decor')) if (!o.gone && o.k === 't' && o.page && hit(o.t) && alive(o.page) && !(T.locked() && o.page.split('/')[0] === 'diario')) out.push({ type: 'go', id: o.page, t: o.t, d: /^(calendario|diario)\//.test(o.page) ? o.page.slice(-10) : undefined, kind: 'Texto em ' + (o.page === 'inicio' ? 'Início' : { tarefas: 'Tarefas', habitos: 'Hábitos', listas: 'Listas', metas: 'Metas', financas: 'Finanças', estudos: 'Estudos', diario: 'Diário', bem: 'Bem-estar', personalizar: 'Personalizar', ajustes: 'Conta', calendario: 'página do calendário', caneta: 'folha da caneta', quadros: 'quadro dos sonhos' }[o.page.split('/')[0]] || 'página') });
   return out.slice(0, 60);
 }

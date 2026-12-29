@@ -164,6 +164,7 @@ body::before{content:"";position:fixed;z-index:100001;inset:0 0 auto;height:var(
 #login form{display:grid;gap:16px;align-content:center;padding:32px clamp(20px,6vw,80px);max-width:560px;width:100%}#login label{font-weight:600}#login label.row{font-weight:500}
 .pass{display:flex;gap:6px}#lmsg{min-height:24px;font-weight:600}a{color:var(--accent)}
 @media(max-width:700px){#login{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}.cover{font-size:92px;padding:26px 0;border-right:0;border-bottom:12px solid var(--soft)}.cover br{display:none}#login form{align-content:start}}
+#login form[hidden]{display:none}#login form label[hidden]{display:none}#cmsg{min-height:24px;font-weight:600}#login button[disabled]{opacity:.6}
 /* hábitos */
 .hhome{margin-top:30px}.hnav{margin-top:24px}
 .item .ck,.cells .ck,.mcells .ck{--k:var(--c,var(--accent));border-color:var(--k)}:is(.item,.cells,.mcells) .ck[data-habit-ck][aria-pressed=true]{background:var(--k);color:#fff}:is(.item,.cells,.mcells) .ck[data-habit-ck][aria-pressed=true]:not([style*="#"]){color:var(--on-accent)}
@@ -365,3 +366,7 @@ body{background-image:var(--art-fundo,none);background-size:420px 520px;backgrou
 @media(max-width:700px){.fadd{bottom:calc(76px + var(--sb))}}
 @media(min-width:761px){.fwal.many{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));overflow:visible;padding-bottom:0}.many .cface{padding:16px}.many .cnow b{font-size:27px}}
 .many .fpay{flex-wrap:wrap}
+/* senha do Diário */
+.pin{-webkit-text-security:disc;letter-spacing:.35em;max-width:180px;display:block}
+.gate{max-width:420px;margin:clamp(24px,9vh,90px) auto 0;padding:26px 24px;border:1px solid var(--line);border-radius:18px;background:var(--box);display:grid;gap:14px}.gate>.ic{width:38px;height:38px;color:var(--accent)}.gate label{font-weight:600}.gate label>input{margin-top:4px;font-weight:400}
+.tmsg{font-weight:600}.tmsg:empty{display:none}#dtip{margin:14px 0 0}#dtip>p{flex:1 1 260px}#dtip button:not(.main){color:var(--ink)}[data-tranca]{display:inline-flex;align-items:center;gap:8px}
