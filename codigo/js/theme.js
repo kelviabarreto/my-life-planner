@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import { ART } from './arte.js';
 import { bars as systemBars } from './platform.js';
+import { CLIENTES } from './config.js';
 export const COLORS = { bg: 'Fundo', ink: 'Texto', title: 'Títulos', box: 'Caixas', accent: 'Destaque', day: 'Cartão do dia', soft: 'Notas e abas' };
 // O campo art (opcional) escolhe os desenhos do tema em js/arte.js.
 const t = (name, dark, ...c) => ({ name, dark, colors: Object.fromEntries(Object.keys(COLORS).map((k, i) => [k, c[i]])) });
@@ -54,6 +55,7 @@ export function paint() {
   vars['--size'] = Math.min(22, Math.max(14, +p.size || 16)) + 'px'; vars['color-scheme'] = th.dark ? 'dark' : 'light';
   for (const k in vars) r.setProperty(k, vars[k]);
   try { localStorage.setItem('mlp-tema', JSON.stringify(vars)); } catch {}
+  if (CLIENTES) document.querySelector('meta[name=theme-color]')?.setAttribute('content', vars['--bg']); // barra do relógio do aplicativo web
   bars();
 }
 /* Relógio, bateria e botões do Android: claros ou escuros conforme a cor que está atrás deles, e não conforme o modo do aparelho. */

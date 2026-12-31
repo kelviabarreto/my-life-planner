@@ -28,8 +28,8 @@ function build() {
     $('bc').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.dataset.c; list(); } }; return list();
   }
   const b = store.get('boards/' + cur);
-  root.innerHTML = `<a href="#quadros" class="back">${icon('left')}Todos os quadros</a><div class="row between"><div style="flex:1 1 240px"><h1 id="bn"></h1><p class="mute" id="bi" style="margin-top:4px"></p></div><div class="row" id="bacts"><button type="button" class="main" id="bedit">Montar</button><button type="button" id="bset">Nome e fundo</button><button type="button" id="bimg">Baixar imagem</button></div></div><div id="bbar"></div><div class="board bopen" id="board"></div>`;
-  $('bset').onclick = () => form(cur); $('bimg').onclick = picture; paintBoard(b);
+  root.innerHTML = `<a href="#quadros" class="back">${icon('left')}Todos os quadros</a><div class="row between"><div style="flex:1 1 240px"><h1 id="bn"></h1><p class="mute" id="bi" style="margin-top:4px"></p></div><div class="row" id="bacts"><button type="button" class="main" id="bedit">Montar</button><button type="button" id="bset">Nome e fundo</button><button type="button" id="bimg">Baixar imagem</button><button type="button" id="brm">Excluir</button></div></div><div id="bbar"></div><div class="board bopen" id="board"></div>`;
+  $('bset').onclick = () => form(cur); $('brm').onclick = () => remove(cur); $('bimg').onclick = picture; paintBoard(b);
   const d = mural($('board'), { page: 'quadros/' + cur, size: fmt(b).slice(1), z: 2.4, ink: () => store.get('boards/' + cur)?.bg === 'vinho' ? '#ffffff' : '#5e1730', bar: x => $('bbar').replaceWith(Object.assign(x, { id: 'bbar' })), done: on => { $('bacts').hidden = on; if (!on) root.querySelector('.bopen').insertAdjacentHTML('beforebegin', '<div id="bbar"></div>'); hint(); }, empty: hint });
   decos = [d]; $('bedit').onclick = () => d.edit(true); if (wantEdit) { wantEdit = false; d.edit(true); }
 }
@@ -62,9 +62,10 @@ ${id ? '' : `<label>Formato<select name="fmt">${opts(Object.fromEntries(Object.e
 <p id="fmsg" role="alert"></p><div class="row between foot"><div>${id ? '<button type="button" id="bdel">Excluir quadro</button>' : ''}</div><button class="main">${id ? 'Salvar' : 'Criar'}</button></div></form>`, () => {
     const f = document.querySelector('#dlg form');
     f.onsubmit = e => { e.preventDefault(); const o = Object.fromEntries(new FormData(f)); o.name = o.name.trim(); if (!o.name) { $('fmsg').textContent = 'Dê um nome ao quadro.'; return f.querySelector('[name=name]').focus(); } if (o.year && !/^\d{4}$/.test(o.year)) { $('fmsg').textContent = 'Escreva o ano com quatro números, como 2027.'; return; } close(); id ? store.edit('boards/' + id, o) : create(o); };
-    if ($('bdel')) $('bdel').onclick = () => { store.edit('boards/' + id, { gone: true }); close(); location.hash = 'quadros'; toast('Quadro excluído.', () => store.edit('boards/' + id, { gone: false })); };
+    if ($('bdel')) $('bdel').onclick = () => { close(); remove(id); };
   });
 }
+function remove(id) { store.edit('boards/' + id, { gone: true }); location.hash = 'quadros'; toast('Quadro excluído.', () => store.edit('boards/' + id, { gone: false })); }
 async function picture() {
   const btn = $('bimg'), b = store.get('boards/' + cur), [, w, h] = fmt(b); btn.disabled = true;
   try {

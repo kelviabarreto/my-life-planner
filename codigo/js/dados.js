@@ -5,6 +5,7 @@
    lists/<id>   {name, fav, gone}      items/<id> {list, t, note, done, doneAt, at, gone}
    weeks/<segunda>, months/<AAAA-MM>, years/<AAAA>: metas, prioridades, projetos e revisões.
    Repetições não geram cópias: cada dia pergunta "isto acontece hoje?" (occurs). */
+import * as TR from './trato.js';
 import * as store from './store.js';
 import * as T from './tranca.js';
 import { uid, iso, date, plus, monday, today } from './util.js';
@@ -95,7 +96,7 @@ export function search(q) {
   for (const t of tasks()) if (hit(t.t, t.note, t.cat, ...(t.sub || []).map(s => s.t))) out.push({ type: 'task', id: t.id, t: t.t, d: t.repeat ? next(t) : t.date, kind: 'Tarefa' });
   for (const l of lists()) { if (hit(l.name)) out.push({ type: 'list', id: l.id, t: l.name, kind: 'Lista' }); for (const i of items(l.id)) if (hit(i.t, i.note)) out.push({ type: 'list', id: l.id, t: i.t, kind: l.name }); }
   for (const r of store.list('days')) { const s = [...(r.top || []).map(x => x.t), r.note, T.locked() ? '' : r.thanks]; if (hit(...s)) out.push({ type: 'go', id: 'calendario/dia/' + r.id, t: s.find(x => x && w.some(k => plain(x).includes(k))) || '', d: r.id, kind: 'Página do dia' }); }
-  if (!T.locked()) for (const r of store.list('days')) { const s = [r.diary, r.best, r.think, ...(r.feel || [])]; if (hit(...s)) out.push({ type: 'go', id: 'diario/' + r.id, t: (s.find(x => x && w.some(k => plain(x).includes(k))) || '').slice(0, 120), d: r.id, kind: 'Diário' }); }
+  if (!T.locked()) for (const r of store.list('days')) { const s = [r.diary, r.best, r.think, ...(r.feel || []).map(TR.feel)]; if (hit(...s, ...(r.feel || []).flatMap(TR.words))) out.push({ type: 'go', id: 'diario/' + r.id, t: (s.find(x => x && w.some(k => plain(x).includes(k))) || '').slice(0, 120), d: r.id, kind: 'Diário' }); }
   for (const [c, v, n] of [['weeks', 'semana', 'Página da semana'], ['months', 'mes', 'Página do mês'], ['years', 'ano', 'Página do ano']]) for (const r of store.list(c)) {
     const s = Object.entries(r).filter(([k]) => k !== 'id').flatMap(([, x]) => Array.isArray(x) ? x.map(y => y.t) : typeof x === 'string' ? [x] : []);
     if (hit(...s)) out.push({ type: 'go', id: `calendario/${v}/${(r.id + '-01-01').slice(0, 10)}`, t: s.find(x => x && w.some(k => plain(x).includes(k))) || '', d: (r.id + '-01-01').slice(0, 10), kind: n });

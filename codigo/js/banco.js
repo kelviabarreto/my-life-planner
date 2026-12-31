@@ -32,7 +32,8 @@ export async function signUp(email, password) {
 export async function resendCode(email) { const { error } = await sb.auth.resend({ type: 'signup', email }); if (error) throw error; }
 export async function askReset(email) { const { error } = await sb.auth.resetPasswordForEmail(email); if (error) throw error; }
 export async function checkCode(email, token, type) { keepLogin(); const { data, error } = await sb.auth.verifyOtp({ email, token, type }); if (error) throw error; return data.user; }
-export async function logoutOthers() { await sb.auth.signOut({ scope: 'others' }).catch(() => {}); }
+export async function access() { const { data, error } = await sb.rpc('meu_acesso'); if (error) throw error; return data; } // js/acesso.js
+export async function logoutOthers() { await sb.rpc('avisos_desligar', { p_endereco: null }).then(() => {}, () => {}); await sb.auth.signOut({ scope: 'others' }).catch(() => {}); } // os avisos também param nos outros aparelhos
 export async function logout() { const u = await user(); if (u) await idb.clear(u.id + '|').catch(() => {}); await sb.auth.signOut({ scope: 'local' }); }
 
 const fault = (e, status) => ({ code: /PGRST20[25]|42P01|42883/.test(e?.code) ? 'setup' : status === 401 || /PGRST30/.test(e?.code) ? 'login' : 'unavailable', message: e?.message || '' });

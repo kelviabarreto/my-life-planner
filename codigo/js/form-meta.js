@@ -46,7 +46,7 @@ export function goalForm(id, preset = {}) {
       const to = id || uid(); store.edit('goals/' + to, { ...o, fav: $('fav').getAttribute('aria-pressed') === 'true', ...(id ? {} : { steps: [], at: Date.now(), gone: false }) }); close();
       if (!id) location.hash = 'metas/' + to; else toast('Salvo.');
     };
-    if ($('del')) $('del').onclick = () => { store.edit('goals/' + id, { gone: true }); close(); if (location.hash === '#metas/' + id) location.hash = g.type === 'projeto' ? 'metas/projetos' : 'metas'; toast(`“${g.t}” foi excluído. As tarefas ligadas continuam em Tarefas.`, () => store.edit('goals/' + id, { gone: false })); };
+    if ($('del')) $('del').onclick = () => { store.edit('goals/' + id, { gone: true }); close(); if (location.hash === '#metas/' + id) location.hash = g.type === 'projeto' ? 'metas/projetos' : 'metas'; toast(g.type === 'projeto' ? 'Projeto excluído.' : 'Meta excluída.', () => store.edit('goals/' + id, { gone: false })); };
   });
 }
 const cash = name => `<span class="money"><i>R$</i><input name="${name}" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="0,00"></span>`;

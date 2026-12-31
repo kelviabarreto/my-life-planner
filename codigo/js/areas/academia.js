@@ -3,6 +3,7 @@ import { $, esc, icon, uid, toast, today, plus, monday, date, DAYS } from '../ut
 import * as store from '../store.js';
 import * as A from '../academia.js';
 import * as foto from '../foto-treino.js';
+import { CLIENTES } from '../config.js'; // sem o aplicativo Android, a leitura da foto não existe: nem mostra o botão
 import * as H from '../habitos.js';
 import * as descanso from '../descanso.js';
 import * as lembretes from '../lembretes.js';
@@ -26,7 +27,7 @@ export function route(rest) {
   if (!root) return; const [a, b] = rest.split('/'); tab = a in TABS ? a : 'hoje'; cur = tab === 'fichas' && A.get(b) ? b : '';
   const n = root.cloneNode(false); root.replaceWith(n); root = n; shape = '';
   root.innerHTML = cur ? `<a href="#academia/fichas" class="back">${icon('left')}Todas as fichas</a><div class="row between">${heading('<span id="wname" data-l="ficha"></span>')}<div class="row"><button type="button" class="main" data-a="start|${esc(cur)}">Começar treino</button><button type="button" data-a="wedit|${esc(cur)}">Editar ficha</button></div></div><p class="mute" id="winfo" style="margin-top:6px"></p><div id="out"></div>`
-    : `<div class="row between">${heading('Academia')}${tab === 'fichas' ? '<button type="button" class="main" data-a="wnew">Nova ficha</button>' : ''}</div>${seg('gt', 'Parte da academia', TABS, tab)}<div id="out"></div>`;
+    : `<div class="row between">${heading('Academia')}${tab === 'fichas' ? '<button type="button" class="main" data-a="wnew">Nova ficha</button>' : ''}</div>${seg('gt', 'Parte da academia', TABS, tab, 'fill')}<div id="out"></div>`;
   if ($('gt')) $('gt').onclick = e => { const v = e.target.dataset.v; if (v) location.hash = 'academia/' + v; };
   root.addEventListener('click', click); root.addEventListener('input', typed); root.addEventListener('change', changed);
   root.addEventListener('focusin', e => { if (e.target.dataset.f) e.target.dataset.was = e.target.value; }); root.addEventListener('focusout', () => setTimeout(refresh));
@@ -124,17 +125,19 @@ function fichas() {
 }
 function ficha() {
   const w = A.get(cur); if (!w) { location.hash = 'academia/fichas'; return; } const ex = w.ex || []; $('wname').textContent = w.t; $('winfo').textContent = [daysText(w), w.note].filter(Boolean).join(' · ');
-  html($('out'), `<section data-anc="exercicios"><h2>Exercícios</h2>${ex.map((e, i) => `<div class="item"><span class="hour gnum">${i + 1}</span><button type="button" class="open" data-a="eedit|${esc(e.id)}" data-k="e${esc(e.id)}"><span data-l="exercicio">${esc(e.t)}</span><small>${esc([A.planText(e), e.note].filter(Boolean).join(' · '))}</small></button><button type="button" class="sq" data-a="up|${esc(e.id)}" data-k="u${esc(e.id)}" aria-label="Subir ${esc(e.t)}" ${i ? '' : 'disabled'}>${icon('up')}</button></div>`).join('') || empty('Inclua um por um, fotografe o treino ou cole o texto de uma vez.')}<div class="row" style="margin-top:16px"><button type="button" class="main" data-a="enew">Incluir exercício</button><button type="button" data-a="photo">Preencher por foto</button><button type="button" data-a="paste">Colar treino em texto</button></div></section>`);
+  html($('out'), `<section data-anc="exercicios"><h2>Exercícios</h2>${ex.map((e, i) => `<div class="item"><span class="hour gnum">${i + 1}</span><button type="button" class="open" data-a="eedit|${esc(e.id)}" data-k="e${esc(e.id)}"><span data-l="exercicio">${esc(e.t)}</span><small>${esc([A.planText(e), e.note].filter(Boolean).join(' · '))}</small></button><button type="button" class="sq" data-a="up|${esc(e.id)}" data-k="u${esc(e.id)}" aria-label="Subir ${esc(e.t)}" ${i ? '' : 'disabled'}>${icon('up')}</button></div>`).join('') || empty('Inclua um por um, fotografe o treino ou cole o texto de uma vez.')}<div class="row" style="margin-top:16px"><button type="button" class="main" data-a="enew">Incluir exercício</button>${native || !CLIENTES ? '<button type="button" data-a="photo">Preencher por foto</button>' : ''}<button type="button" data-a="paste">Colar treino em texto</button></div></section>`);
 }
+// o que foi anotado na antiga parte de exercícios de Bem-estar: só leitura
+const past = () => { const o = A.older(); return o.length ? `<details class="more" id="gold"><summary>Exercícios anotados antes em Bem-estar (${o.length})</summary>${o.slice(0, 120).map(x => `<div class="item"><span class="hour">${br(x.d)}</span><span class="open"><span>${esc(x.t)}</span><small>${x.min} min</small></span></div>`).join('')}</details>` : ''; };
 function evolucao() {
-  const n = today(), a = monday(n), m = n.slice(0, 7), names = A.known(), mon = A.sessionsIn(m + '-01', n), all = A.sessions(); if (!all.length) return html($('out'), empty('Termine o primeiro treino para ver sua evolução aqui.'));
+  const n = today(), a = monday(n), m = n.slice(0, 7), names = A.known(), mon = A.sessionsIn(m + '-01', n), all = A.sessions(); if (!all.length) return html($('out'), empty('Termine o primeiro treino para ver sua evolução aqui.') + past());
   if (!names.includes(chart)) chart = names.find(t => A.history(t).some(h => h.kg !== null)) || names[0] || '';
   const wks = Array.from({ length: 8 }, (_, i) => plus(a, 7 * (i - 7))).map(d => { const k = new Set(A.sessionsIn(d, plus(d, 6)).map(s => s.date)).size; return { name: `Semana de ${br(d)}`, short: `${+d.slice(8)}/${+d.slice(5, 7)}`, v: k, text: many(k, 'dia', 'dias'), tip: k }; });
   const h = chart ? A.history(chart) : [], kg = h.filter(x => x.kg !== null).slice(0, 12).reverse(), top = Math.max(...kg.map(x => x.kg));
   html($('out'), `<div class="tiles"><div><span>Treinos no mês</span><b>${mon.length}</b></div><div><span>Tempo no mês</span><b>${H.len(mon.reduce((t, s) => t + s.min, 0))}</b></div><div><span>Desde o começo</span><b>${all.length}</b></div></div><section data-anc="semanas"><h2>Dias de treino por semana</h2>${bars(wks, 'Dias de treino por semana')}</section>
 ${names.length ? `<section data-anc="carga"><h2>Carga por exercício</h2><label class="gsel"><span class="sr">Exercício</span><select id="exsel">${names.map(t => `<option ${t === chart ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${kg.length ? `<p style="margin-top:12px">Maior carga: <b>${A.kgText(top)}</b></p>` : ''}${kg.length > 1 ? line(kg.map(x => ({ name: br(x.s.date), short: `${+x.s.date.slice(8)}/${+x.s.date.slice(5, 7)}`, v: x.kg })), A.kgText, `Carga de ${chart}`) : `<p class="mute">${kg.length ? 'O gráfico aparece a partir do segundo treino com carga.' : 'Este exercício ainda não tem carga anotada.'}</p>`}
 <div style="margin-top:14px">${h.slice(0, 5).map(x => `<div class="item"><span class="hour">${+x.s.date.slice(8)}/${x.s.date.slice(5, 7)}</span><span class="open"><span>${x.sets.map(y => esc(A.setText(y))).join(', ')}</span></span></div>`).join('')}</div></section>` : ''}
-<section data-anc="registros"><h2>Treinos feitos</h2>${all.slice(0, 60).map(pastRow).join('')}${all.length > 60 ? `<p class="mute none">Mostrando os 60 mais novos de ${all.length}.</p>` : ''}</section>`);
+<section data-anc="registros"><h2>Treinos feitos</h2>${all.slice(0, 60).map(pastRow).join('')}${all.length > 60 ? `<p class="mute none">Mostrando os 60 mais novos de ${all.length}.</p>` : ''}</section>${past()}`);
 }
 
 /* janelas */
@@ -200,7 +203,7 @@ function finish(s) {
     const f = form(); $('del').onclick = drop; f.onsubmit = e => {
       e.preventDefault(); if (!n.done) return close(); const m = Math.round(+f.min.value); if (!(m >= 1 && m <= 600)) return no('Informe os minutos, de 1 a 600.', f.min);
       const r = A.finish(s.id, { min: m, note: f.note.value.trim() }); descanso.stop(); open = null; awake(); refresh(); scrollTo(0, 0);
-      show(`<div class="edit">${head('Treino concluído')}<p>${esc(s.t)}: ${series(n.done)} em ${H.len(m)}.</p>${r.up.length ? `<div><h3>Você aumentou a carga</h3>${r.up.map(x => `<div class="item"><span class="open"><span data-l="exercicio">${esc(x.t)}</span><small>de ${A.kgText(x.from)} para ${A.kgText(x.to)}</small></span></div>`).join('')}</div>` : ''}${r.habit ? `<p>Marquei também o hábito “${esc(r.habit.t)}”.</p>` : ''}<p class="mute">Os minutos já estão em Bem-estar.${s.w ? ' As cargas de hoje ficam na ficha para a próxima vez.' : ''}</p><div class="row between foot"><span></span><button type="button" class="main" data-close>Fechar</button></div></div>`);
+      show(`<div class="edit">${head('Treino concluído')}<p>${esc(s.t)}: ${series(n.done)} em ${H.len(m)}.</p>${r.up.length ? `<div><h3>Você aumentou a carga</h3>${r.up.map(x => `<div class="item"><span class="open"><span data-l="exercicio">${esc(x.t)}</span><small>de ${A.kgText(x.from)} para ${A.kgText(x.to)}</small></span></div>`).join('')}</div>` : ''}${s.w ? '<p class="mute">As cargas de hoje ficam na ficha para a próxima vez.</p>' : ''}<div class="row between foot"><span></span><button type="button" class="main" data-close>Fechar</button></div></div>`);
     };
   });
 }

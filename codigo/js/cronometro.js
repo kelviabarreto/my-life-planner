@@ -28,7 +28,8 @@ export function update(p) { if (S) put({ ...S, ...p }); }
 function complete(end) { // a contagem regressiva chegou ao fim em "end"
   const c = E.cfg(), late = Date.now() - end > MIN;
   if (S.phase === 'pausa') { put({ ...S, phase: 'espera', since: 0, acc: 0, len: c.focus * MIN }); if (!late) ring('A pausa acabou. Vamos para mais um foco?'); return; }
-  const n = S.n + 1, s = S, habit = E.addSession({ sub: s.sub, topic: s.topic, date: iso(new Date(s.first)), at: s.first, sec: Math.round(s.len / 1000), mode: s.mode }, `${s.id}-${n}`), text = `${E.len(Math.round(s.len / MIN))} de ${E.nameOf(s.sub)} ${late ? 'foram registrados' : 'feitos'}.${habit ? ` Hábito marcado: ${habit}.` : ''}`;
+  const n = S.n + 1, s = S, text = `${E.len(Math.round(s.len / MIN))} de ${E.nameOf(s.sub)} ${late ? 'foram registrados' : 'feitos'}.`;
+  E.addSession({ sub: s.sub, topic: s.topic, date: iso(new Date(s.first)), at: s.first, sec: Math.round(s.len / 1000), mode: s.mode }, `${s.id}-${n}`);
   if (s.mode === 'pomodoro') put({ ...s, n, phase: 'pausa', first: end, since: end, acc: 0, len: (n % c.every ? c.rest : c.long) * MIN }); else put(null);
   late ? toast(text) : ring(text + (s.mode === 'pomodoro' ? ' Hora da pausa.' : ''));
 }
@@ -76,7 +77,7 @@ export function sessionForm(id, preset, saved, drop) {
     f.onsubmit = e => {
       e.preventDefault(); const n = Math.round(+f.min.value), no = (m, el) => { $('fmsg').textContent = m; el.focus(); }; if (!f.sub.value) return no('Cadastre uma matéria primeiro.', f.sub); if (!(n > 0 && n <= 1440)) return no('Informe os minutos, de 1 a 1440.', f.min); if (!f.date.value) return no('Escolha a data.', f.date); if (f.date.value > iso(new Date())) return no('Esta data ainda não chegou.', f.date);
       const td = f.td.checked && !$('tdl').hidden && f.topic.value, o = { sub: f.sub.value, topic: f.topic.value, date: f.date.value, note: f.note.value.trim(), at: x.at || Date.now(), mode: x.mode || 'mao', sec: n === min ? x.sec : n * 60 };
-      close(); saved?.(); const h = E.addSession(o, id || uid()); if (td) E.toggleTopic(td); toast(`${E.len(n)} de ${E.nameOf(o.sub)} ${id ? 'salvos' : 'registrados'}.${h ? ` Hábito marcado: ${h}.` : ''}`);
+      close(); saved?.(); E.addSession(o, id || uid()); if (td) E.toggleTopic(td); toast(`${E.len(n)} de ${E.nameOf(o.sub)} ${id ? 'salvos' : 'registrados'}.`);
     };
     if ($('del')) $('del').onclick = () => { close(); if (!id) return drop(); E.remove(id); toast('Tempo excluído.', () => E.remove(id, false)); };
   });

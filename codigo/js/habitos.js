@@ -7,6 +7,7 @@
 import * as store from './store.js';
 import { date, plus, monday, today } from './util.js';
 import { plain } from './dados.js';
+import { CLIENTES } from './config.js';
 import { SUGGEST } from './sugestoes.js'; export { SUGGEST };
 
 export const ICONS = { h_estrela: 'Estrela', h_fala: 'Conversa', h_livro: 'Livro', h_peso: 'Exercício', h_casa: 'Casa', h_agua: 'Água', h_prato: 'Comida', h_lua: 'Sono', h_coracao: 'Coração', h_moeda: 'Dinheiro', h_relogio: 'Relógio' };
@@ -103,6 +104,6 @@ export function keepPast(old, now) { // chamado ao salvar: guarda a frequência 
 const START = '2027-01-04';
 export const toSuggest = () => { const have = new Set(all().map(h => h.id)); return SUGGEST.filter(([id]) => !have.has(id)); };
 export function addSuggested(ids, remind) {
-  const from = today() > START ? today() : START;
+  const from = CLIENTES || today() > START ? today() : START;
   SUGGEST.filter(([id]) => ids.includes(id)).forEach(([id, { extra, ...h }], i) => store.edit('habits/' + id, { check: true, mode: 'dias', days: [], times: 0, time: '', dur: 0, mini: '', note: '', to: '', chFrom: '', chTime: '', chDur: 0, color: '', monthGoal: 0, pauses: [], was: [], ...h, from, remind: remind && h.check !== false && h.time ? '0' : '', gone: false, at: Date.now() + i }));
 }

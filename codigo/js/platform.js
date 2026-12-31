@@ -10,6 +10,11 @@ export async function saveFile(filename, data) {
     try { await Share.share({ title: filename, files: [uri] }); } catch { throw { code: 'declined' }; }
     return;
   }
+  // iPhone com o planner instalado: baixar abre uma tela sem volta em algumas versões, então usa Compartilhar, que tem Salvar em Arquivos.
+  if (navigator.standalone === true) {
+    const file = new File([blob], filename, { type: blob.type || 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) try { return void await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') throw { code: 'declined' }; }
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }

@@ -3,13 +3,11 @@
    gyms/<id>     treino feito ou em andamento: {w: ficha ('' = livre), t, date, at: início, end: 0 enquanto dura, min, note, gone,
                  ex: [{id, t, reps, rest, note, sets: [{kg, reps, done, at}]}]}
    config/academia {sound}
-   O treino terminado entra em health/<data>.moves com {gym: id}, então os minutos aparecem em Bem-estar sem registrar de novo.
+   A Academia só escreve nas coleções dela. health/<data>.moves guarda exercícios anotados até a versão 40, quando havia essa parte em Bem-estar: aqui eles só são lidos (older).
    O histórico junta exercícios pelo nome, mesmo em fichas diferentes. */
 import * as store from './store.js';
 import { date, today, uid, monday, plus } from './util.js';
 import { plain } from './dados.js';
-import * as B from './bem.js';
-import * as H from './habitos.js';
 
 export const cfg = () => ({ sound: true, ...store.get('config/academia') });
 export const setCfg = p => store.edit('config/academia', p);
@@ -41,8 +39,8 @@ export function forToday(d = today()) {
   const last = sessions().find(s => free.some(w => w.id === s.w)), i = last ? free.findIndex(w => w.id === last.w) : -1;
   return { w: free[(i + 1) % free.length], why: 'vez' };
 }
-export function week(d = today()) { // dias treinados na semana e a meta do hábito ligado, se houver
-  const a = monday(d), h = B.linkOf('exercicio'); return { done: new Set(sessionsIn(a, plus(a, 6)).map(s => s.date)).size, goal: h ? H.week(h, d).goal : 0 };
+export function week(d = today()) { // dias treinados na semana e quantos dias as fichas pedem
+  const a = monday(d), goal = new Set(fichas().flatMap(w => w.days || [])).size; return { done: new Set(sessionsIn(a, plus(a, 6)).map(s => s.date)).size, goal };
 }
 
 /* fichas */
@@ -91,16 +89,15 @@ export const known = () => { const m = new Map(); for (const s of sessions()) fo
 export const allNames = () => { const m = new Map(); for (const t of [...fichas().flatMap(w => (w.ex || []).map(e => e.t)), ...known(), ...NAMES]) if (!m.has(key(t))) m.set(key(t), t); return [...m.values()]; };
 
 /* terminar, corrigir e excluir */
-const unlink = (d, id) => { const m = B.rec(d).moves || []; if (m.some(x => x.gym === id)) B.save(d, { moves: m.filter(x => x.gym !== id) }); };
-const link = (id, s) => { unlink(s.date, id); return B.save(s.date, { moves: [...(B.rec(s.date).moves || []), { t: s.w ? 'Academia: ' + s.t : 'Academia', min: s.min, gym: id }] }, 'exercicio'); };
-export function finish(id, { min, note }) { // devolve o hábito marcado e os exercícios em que a carga subiu
+export const older = () => kept('o', () => store.list('health').flatMap(r => (r.moves || []).filter(m => !m.gym && m.t).map(m => ({ d: r.id, t: m.t, min: +m.min || 0 }))).sort((a, b) => b.d.localeCompare(a.d)));
+export function finish(id, { min, note }) { // devolve os exercícios em que a carga subiu
   const s = store.get('gyms/' + id), up = [], w = store.get('workouts/' + s.w);
   for (const e of s.ex) { const now = best(e), old = Math.max(...history(e.t).map(h => h.kg ?? -1), -1); if (now !== null && old >= 0 && now > old) up.push({ t: e.t, from: old, to: now }); }
   if (w && !w.gone) setEx(s.w, ex => { for (const e of ex) { const d = s.ex.find(x => x.id === e.id), done = d?.sets.filter(x => x.done) || []; if (!done.length) continue; e.rest = d.rest; if (best(d) !== null) { e.kg = best(d); e.kgs = done.map(x => x.kg); } } });
-  const p = { end: Date.now(), min, note }; store.edit('gyms/' + id, p); return { up, habit: link(id, { ...s, ...p }) };
+  const p = { end: Date.now(), min, note }; store.edit('gyms/' + id, p); return { up };
 }
-export function correct(id, p) { const s = store.get('gyms/' + id); unlink(s.date, id); store.edit('gyms/' + id, p); link(id, { ...s, ...p }); }
-export function remove(id, gone = true) { const s = store.get('gyms/' + id); store.edit('gyms/' + id, { gone }); if (s.end) gone ? unlink(s.date, id) : link(id, s); }
+export const correct = (id, p) => store.edit('gyms/' + id, p);
+export const remove = (id, gone = true) => store.edit('gyms/' + id, { gone });
 
 export function search(q) {
   const w = plain(q).split(/\s+/).filter(Boolean), out = []; if (!w.length) return out; const hit = (...s) => { const x = plain(s.filter(Boolean).join(' ')); return w.every(k => x.includes(k)); };

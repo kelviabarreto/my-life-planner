@@ -1,9 +1,10 @@
 // Hábitos: o dia, a semana, o mês, o ano e a rotina. O endereço diz onde está: #habitos/semana/2027-01-04.
+import { CLIENTES } from '../config.js';
 import { $, esc, icon, cap, DAYS, MONTHS, iso, date, today, plus, monday, toast } from '../util.js';
 import * as H from '../habitos.js';
-import { heading, html, near, br } from '../ui.js';
+import { heading, html, near, br, dateBar, dayTitle, weekTitle, monthTitle } from '../ui.js';
 import { tick, habitRow, mark } from '../form-habito.js';
-const VIEWS = { hoje: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano', rotina: 'Minha rotina' }, S = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], CLOCK = 'mlp-cinco';
+const VIEWS = { hoje: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano', rotina: 'Rotina' }, S = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], CLOCK = 'mlp-cinco';
 let root = null, view = 'hoje', at = today();
 const go = (v, d = at) => { location.hash = `habitos/${v}/${d}`; };
 
@@ -19,8 +20,8 @@ setInterval(() => {
 
 export function mount(el) {
   root = el;
-  el.innerHTML = `<div class="row between">${heading('Hábitos')}<button type="button" data-habit-new>Novo hábito</button></div><div class="seg" id="hv" role="group" aria-label="Tipo de página">${Object.entries(VIEWS).map(([k, n]) => `<button type="button" data-v="${k}">${n}</button>`).join('')}</div>
-<div class="row between hnav" id="hnav"><h2 id="ht"></h2><div class="row"><button type="button" class="sq" id="hp" aria-label="Anterior">${icon('left')}</button><button type="button" id="hn">Hoje</button><button type="button" class="sq" id="hx" aria-label="Próximo">${icon('right')}</button></div></div><div id="hout"></div>`;
+  el.innerHTML = `<div class="row between">${heading('Hábitos')}<button type="button" data-habit-new>Novo hábito</button></div><div class="seg fill" id="hv" role="group" aria-label="Tipo de página">${Object.entries(VIEWS).map(([k, n]) => `<button type="button" data-v="${k}">${n}</button>`).join('')}</div>
+<div id="hnav">${dateBar('', { prev: 'id="hp"', next: 'id="hx"', now: 'id="hn"', id: 'ht' })}</div><div id="hout"></div>`;
   $('hv').onclick = e => { const v = e.target.dataset.v; if (v) go(v); };
   $('hp').onclick = () => step(-1); $('hx').onclick = () => step(1); $('hn').onclick = () => go(view, today());
   $('hout').onclick = e => {
@@ -41,10 +42,10 @@ function step(n) {
 export function refresh() {
   if (!root?.isConnected || !$('hout')) return;
   root.querySelectorAll('#hv button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view)); $('hnav').hidden = view === 'rotina';
-  const m = monday(at), z = plus(m, 6), x = date(at); $('ht').textContent = { hoje: near(at), semana: `${br(m)} a ${br(z)}`, mes: `${cap(MONTHS[x.getMonth()])} de ${x.getFullYear()}`, ano: at.slice(0, 4), rotina: '' }[view];
+  const m = monday(at), z = plus(m, 6); $('ht').textContent = { hoje: dayTitle(at), semana: weekTitle(at), mes: monthTitle(at), ano: at.slice(0, 4), rotina: '' }[view]; $('hn').disabled = today() >= { hoje: at, semana: m, mes: at.slice(0, 7) + '-01', ano: at.slice(0, 4) }[view] && today() <= { hoje: at, semana: z, mes: at.slice(0, 7) + '-31', ano: at.slice(0, 4) + '-12-31' }[view];
   html($('hout'), H.all().length ? { hoje: day, semana: weekView, mes: monthView, ano: yearView, rotina: routine }[view]() : first());
 }
-const first = () => `<div class="hcard hnext"><h2>Comece com o que já combinamos</h2><p>Preparei os hábitos e os horários da sua rotina para 4 de janeiro. Você escolhe o que entra e muda o que quiser.</p><div class="row"><button type="button" class="main" data-habit-start>Ver sugestões</button><button type="button" data-habit-new>Criar do zero</button></div></div>`;
+const first = () => `<div class="hcard hnext">${CLIENTES ? '<h2>Comece com poucos hábitos</h2><p>Veja algumas ideias, escolha o que combina com você e mude o que quiser. Ou crie os seus do zero.</p>' : '<h2>Comece com o que já combinamos</h2><p>Preparei os hábitos e os horários da sua rotina para 4 de janeiro. Você escolhe o que entra e muda o que quiser.</p>'}<div class="row"><button type="button" class="main" data-habit-start>Ver sugestões</button><button type="button" data-habit-new>Criar do zero</button></div></div>`;
 
 function day() {
   const plan = H.dayPlan(at), e = H.easy(at), c = H.dayCount(at), any = plan.some(h => h.check !== false);

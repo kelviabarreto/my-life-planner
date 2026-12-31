@@ -10,7 +10,7 @@ import { habitRow } from '../form-habito.js';
 import { goalCard, goalForm, number, pics, record, recordForm, stepForm } from '../form-meta.js';
 import { line } from '../graficos.js';
 import * as F from '../financas.js';
-const TABS = { metas: 'Minhas metas', periodo: 'Semana, mês e ano', projetos: 'Projetos' };
+const TABS = { metas: 'Minhas metas', periodo: 'Por período', projetos: 'Projetos' };
 let root = null, tab = 'metas', cur = '', full = false, cat = '', ahead = false, draws = [];
 export const page = () => cur ? 'metas/' + cur : 'metas';
 export function mount(el) { root = el; }
@@ -23,7 +23,7 @@ export function route(rest) {
 /* listas */
 function list() {
   const pj = tab === 'projetos';
-  root.innerHTML = `<div class="row between">${heading('Metas')}${tab === 'periodo' ? '' : `<button type="button" class="main" data-goal-new="${pj ? 'projeto' : 'meta'}">${pj ? 'Novo projeto' : 'Nova meta'}</button>`}</div>${seg('mt', 'Tipo de meta', TABS, tab)}<div id="out"></div>`;
+  root.innerHTML = `<div class="row between">${heading('Metas')}${tab === 'periodo' ? '' : `<button type="button" class="main" data-goal-new="${pj ? 'projeto' : 'meta'}">${pj ? 'Novo projeto' : 'Nova meta'}</button>`}</div>${seg('mt', 'Tipo de meta', TABS, tab, 'fill')}<div id="out"></div>`;
   $('mt').onclick = e => { const v = e.target.dataset.v; if (v) location.hash = v === 'metas' ? 'metas' : 'metas/' + v; };
   if (tab === 'periodo') period(); else $('out').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; refresh(); } };
 }

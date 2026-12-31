@@ -1,4 +1,5 @@
 // Hábitos: janela de cadastro, janela de sugestões e as linhas de marcar usadas em Início, Calendário e Hábitos.
+import { CLIENTES } from './config.js';
 import { $, esc, icon, uid, DAYS, today, monday, plus, toast } from './util.js';
 import * as store from './store.js';
 import * as D from './dados.js';
@@ -13,7 +14,7 @@ export function habitRow(h, d) {
 }
 export function habitBlock(d) { // lista curta do dia, só com o que é de marcar
   const l = H.dayHabits(d); if (l.length) return l.map(h => habitRow(h, d)).join('');
-  if (!H.habits().length) return `<p class="none">Monte sua rotina em um toque, com o que já combinamos.</p><button type="button" class="main" data-habit-start>Ver sugestões</button>`;
+  if (!H.habits().length) return `<p class="none">${CLIENTES ? 'Escolha alguns hábitos para começar, ou crie os seus.' : 'Monte sua rotina em um toque, com o que já combinamos.'}</p><button type="button" class="main" data-habit-start>Ver sugestões</button>`;
   return `<p class="mute none">Nenhum hábito para este dia.</p>`;
 }
 export function habitSummary(d) {
@@ -22,14 +23,12 @@ export function habitSummary(d) {
 }
 
 export function habitForm(id, preset = {}, saved) { // saved(id): quem abriu quer saber qual hábito foi criado
-  const h = id ? store.get('habits/' + id) : { check: true, mode: 'dias', days: [1, 2, 3, 4, 5], times: 3, from: today(), icon: 'h_estrela', color: '', ...preset }; if (!h) return;
-  const more = h.to || h.chFrom || h.monthGoal, off = id && H.isPaused(h);
+  const h = id ? store.get('habits/' + id) : { check: true, mode: 'dias', days: [1, 2, 3, 4, 5], times: 0, from: today(), icon: 'h_estrela', color: '', ...preset }; if (!h) return;
+  const more = h.to || h.chFrom || h.monthGoal, off = id && H.isPaused(h), loose = h.mode === 'vezes'; // hábito antigo, sem dia certo: continua valendo até a pessoa escolher os dias
   show(`<form class="edit" novalidate>${head(id ? 'Editar' : 'Novo hábito')}
 <label>Nome<input data-l="habito" name="t" maxlength="80" autocomplete="off" value="${esc(h.t)}" placeholder="Ex.: beber água" ${id ? '' : 'autofocus'}></label>
 <label>Tipo<select name="check">${opts({ sim: 'Hábito, para marcar quando fizer', nao: 'Horário fixo da rotina, sem marcar' }, h.check === false ? 'nao' : 'sim')}</select></label>
-<label data-s="hab">Frequência<select name="mode">${opts({ dias: 'Em dias certos da semana', vezes: 'Algumas vezes por semana, em qualquer dia' }, h.mode || 'dias')}</select></label>
-<fieldset class="wd" data-s="dias"><legend>Em quais dias</legend>${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="days" value="${i}" ${(h.days || []).includes(i) ? 'checked' : ''}><span aria-label="${DAYS[i]}">${DAYS[i].slice(0, 3)}</span></label>`).join('')}</fieldset>
-<label data-s="vezes">Quantas vezes por semana<select name="times">${opts(Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(n => [n, n === 1 ? '1 vez' : n + ' vezes'])), h.times || 3)}</select></label>
+<fieldset class="wd"><legend>Em quais dias</legend>${loose ? `<p class="mute">Hoje este hábito vale ${H.freqText(h).toLowerCase()}, em qualquer dia. Escolha os dias para mudar, ou deixe em branco para continuar assim.</p>` : ''}${[1, 2, 3, 4, 5, 6, 0].map(i => `<label><input type="checkbox" name="days" value="${i}" ${!loose && (h.days || []).includes(i) ? 'checked' : ''}><span aria-label="${DAYS[i]}">${DAYS[i].slice(0, 3)}</span></label>`).join('')}</fieldset>
 <div class="two"><label>Horário (opcional)<input type="time" name="time" value="${h.time || ''}"></label><label>Duração em minutos<input type="number" name="dur" min="0" max="1440" inputmode="numeric" value="${h.dur || ''}"></label></div>
 <label>Lembrete<select name="remind">${opts(D.REMIND, h.remind)}</select></label>
 <label data-s="hab">Versão mínima, para dias difíceis<input data-l="habito-mini" name="mini" maxlength="100" autocomplete="off" value="${esc(h.mini)}" placeholder="Ex.: ler 1 página"></label>
@@ -40,11 +39,11 @@ export function habitForm(id, preset = {}, saved) { // saved(id): quem abriu que
 <label data-s="hab">Meta do mês, em vezes<input type="number" name="monthGoal" min="0" max="31" inputmode="numeric" value="${h.monthGoal || ''}"></label></div>
 <label class="row chk"><input type="checkbox" name="ch" ${h.chFrom ? 'checked' : ''}>O horário vai mudar em uma data (opcional)</label><div class="two" data-s="ch"><label>Muda a partir de<input type="date" name="chFrom" value="${h.chFrom || ''}"></label><label>Novo horário<input type="time" name="chTime" value="${h.chTime || ''}"></label><label>Nova duração em minutos<input type="number" name="chDur" min="0" max="1440" inputmode="numeric" value="${h.chDur || ''}"></label></div></details>
 <p id="fmsg" role="alert"></p><div class="row between foot"><div class="row">${id ? `<button type="button" id="hpause">${off ? 'Retomar' : 'Pausar'}</button><button type="button" id="del">Excluir</button>` : ''}</div><button class="main">Salvar</button></div></form>`, () => {
-    const f = $('dlg').querySelector('form'), look = () => { const hab = f.check.value === 'sim', v = hab && f.mode.value === 'vezes'; f.querySelectorAll('[data-s]').forEach(e => { e.hidden = { hab: !hab, dias: v, vezes: !v, ch: !f.ch.checked }[e.dataset.s]; }); };
+    const f = $('dlg').querySelector('form'), look = () => { const hab = f.check.value === 'sim'; f.querySelectorAll('[data-s]').forEach(e => { e.hidden = { hab: !hab, ch: !f.ch.checked }[e.dataset.s]; }); };
     f.addEventListener('change', look); look();
     f.onsubmit = e => {
       e.preventDefault(); const o = Object.fromEntries(new FormData(f)), msg = (m, el) => { $('fmsg').textContent = m; if (el?.closest('details')) el.closest('details').open = true; el?.focus(); };
-      o.t = o.t.trim(); o.mini = o.mini.trim(); o.note = o.note.trim(); o.check = o.check === 'sim'; if (!f.ch.checked) o.chFrom = o.chTime = o.chDur = ''; delete o.ch; if (!o.check) o.mode = 'dias'; o.days = [...f.querySelectorAll('[name=days]:checked')].map(x => +x.value); for (const k of ['times', 'dur', 'chDur', 'monthGoal']) o[k] = Math.max(0, +o[k] || 0);
+      o.t = o.t.trim(); o.mini = o.mini.trim(); o.note = o.note.trim(); o.check = o.check === 'sim'; if (!f.ch.checked) o.chFrom = o.chTime = o.chDur = ''; delete o.ch; o.days = [...f.querySelectorAll('[name=days]:checked')].map(x => +x.value); o.mode = loose && o.check && !o.days.length ? 'vezes' : 'dias'; o.times = o.mode === 'vezes' ? h.times : 0; for (const k of ['times', 'dur', 'chDur', 'monthGoal']) o[k] = Math.max(0, +o[k] || 0);
       if (!o.t) return msg('Escreva um nome.', f.t); if (o.mode === 'dias' && !o.days.length) return msg('Escolha pelo menos um dia.');
       if (o.remind !== '' && !o.time) return msg('Para ter lembrete, escolha um horário.', f.time); if (o.from && o.to && o.to < o.from) return msg('A data de término está antes do começo.', f.to);
       if (f.ch.checked && !o.chFrom) return msg('Informe a data da mudança ou desmarque a opção.', f.chFrom); if (o.chFrom && !o.chTime && !o.chDur) return msg('Informe o novo horário ou a nova duração.', f.chTime);
@@ -60,8 +59,8 @@ export function habitForm(id, preset = {}, saved) { // saved(id): quem abriu que
 
 export function startForm() {
   const l = H.toSuggest(), group = (n, p, a, on) => a.length ? `<fieldset class="sug"><legend>${n}</legend>${p ? `<p class="mute">${p}</p>` : ''}${a.map(([id, h]) => `<label class="row"><input type="checkbox" name="s" value="${id}" ${on ? 'checked' : ''}><span>${esc(h.t)}<small>${[h.time, H.freqText(h)].filter(Boolean).join(' · ')}</small></span></label>`).join('')}</fieldset>` : '';
-  show(`<form class="edit">${head('Montar minha rotina')}<p>Tudo começa ${today() >= '2027-01-04' ? 'hoje' : 'em 4 de janeiro'}. Os horários são só exemplos: depois é tocar em cada item para colocar os seus.</p>
-${group('Hábitos', '', l.filter(([, h]) => h.check !== false && !h.extra), true)}${group('Horários fixos', 'Só aparecem no seu dia, sem precisar marcar.', l.filter(([, h]) => h.check === false), true)}${group('Outros hábitos', 'Começar com poucos ajuda a manter. Dá para incluir estes depois.', l.filter(([, h]) => h.extra), false)}
+  show(`<form class="edit">${head('Montar minha rotina')}<p>Tudo começa ${CLIENTES || today() >= '2027-01-04' ? 'hoje' : 'em 4 de janeiro'}. ${CLIENTES ? 'Marque só o que combina com você. ' : ''}Os horários são só exemplos: depois é tocar em cada item para colocar os seus.</p>
+${group('Hábitos', '', l.filter(([, h]) => h.check !== false && !h.extra), !CLIENTES)}${group('Horários fixos', 'Só aparecem no seu dia, sem precisar marcar.', l.filter(([, h]) => h.check === false), !CLIENTES)}${group('Outros hábitos', 'Começar com poucos ajuda a manter. Dá para incluir estes depois.', l.filter(([, h]) => h.extra), false)}
 <label class="row"><input type="checkbox" name="rem">Receber um lembrete na hora de cada hábito</label><p id="fmsg" role="alert"></p><div class="row between foot"><button type="button" data-close>Agora não</button><button class="main">Adicionar</button></div></form>`, () => {
     $('dlg').querySelector('form').onsubmit = e => { e.preventDefault(); const f = e.target, ids = [...f.querySelectorAll('[name=s]:checked')].map(x => x.value); if (!ids.length) return $('fmsg').textContent = 'Marque pelo menos um.'; H.addSuggested(ids, f.rem.checked); close(); toast('Rotina adicionada.'); };
   });
